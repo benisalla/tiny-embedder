@@ -1,0 +1,29 @@
+[project]
+name = "tiny-embedder"
+version = "0.1.0"
+authors = [{ name = "Ismail Ben Alla" }]
+description = "Small text, image and audio embedding models trained from scratch in PyTorch, on top of tiny-bert."
+requires-python = ">=3.10"
+dependencies = [
+    "tiny-bert @ git+https://github.com/benisalla/tiny-bert",
+    "torch>=2.2",
+    "numpy",
+    "pillow",      # images
+    "soundfile",   # reading audio files
+]
+
+[project.optional-dependencies]
+data = ["datasets", "pyarrow", "huggingface_hub"]  # scripts/prepare_data.py
+bench = ["matplotlib"]  # plots
+test = ["pytest>=8"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["tiny_embedder"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]

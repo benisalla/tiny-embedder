@@ -1,0 +1,10 @@
+tiny-bert @ git+https://github.com/benisalla/tiny-bert
+torch>=2.2
+numpy
+pillow
+soundfile
+datasets
+pyarrow
+huggingface_hub
+matplotlib
+pytest
