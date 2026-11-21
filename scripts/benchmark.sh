@@ -49,6 +49,7 @@ run image image $IMAGE_STEPS
 
 stage "audio embedder (CLAP)"
 [ -f data/audio/stats.json ] || $SLOT $PY scripts/prepare_data.py --only audio --workers 4 > "$LOGS/prepare_audio.log" 2>&1
+[ -f data/image/cifar10.npy ] || $PY scripts/prepare_data.py --only image_search > "$LOGS/prepare_image_search.log" 2>&1
 run audio audio $AUDIO_STEPS
 
 stage "the same three without pre-training (text tower random)"

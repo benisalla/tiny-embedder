@@ -15,7 +15,8 @@ vector. Project page: [`docs/index.html`](docs/index.html).
 Planned: text on SQuAD dev / MS MARCO dev subset / SciFact (Recall@1/5/10/100, MRR@10, nDCG@10) vs BM25, the same
 model without pre-training, raw tiny-bert, and all-MiniLM-L6-v2 as a bigger reference; image on Flickr30k test and
 audio on Clotho test (Recall@1/5/10 both ways) vs chance, untrained and no-pre-training; ESC-50 zero-shot accuracy,
-mAP and P@10 vs log-mel statistics + cosine.
+mAP and P@10 vs log-mel statistics + cosine (sound → sound search); CIFAR-10 image → image search, mAP and P@10
+vs colour histogram + cosine.
 <!-- /RESULTS -->
 
 **Sanity check only** (`python scripts/sanity_check.py`, CPU, ~1 s each): tiny towers overfit one batch of 16 real
@@ -72,7 +73,7 @@ raw `nn.Module`.
 | | Train | Test (never trained on) |
 |---|---|---|
 | text | MS MARCO triplets with a BM25 hard negative (`sentence-transformers/msmarco-bm25`, `triplet`), 499,605 rows; SQuAD v1.1 train, 85,874 question → paragraph pairs, hard negative = another paragraph of the same article | SQuAD dev (10,570 questions, 2,067 paragraphs); MS MARCO v1.1 dev subset (2,000 queries, 16,213 passages); BeIR SciFact (300 claims, 5,183 abstracts) |
-| image | Flickr30k (`nlphuji/flickr30k`), Karpathy split: 29,000 images, 145,000 captions, stored at 108 px, seen at 96 px | Flickr30k test: 1,000 images, 5,000 captions |
+| image | Flickr30k (`nlphuji/flickr30k`), Karpathy split: 29,000 images, 145,000 captions, stored at 108 px, seen at 96 px | Flickr30k test: 1,000 images, 5,000 captions; CIFAR-10 (`uoft-cs/cifar10`): 2,000 test images, 10 classes, image → image |
 | audio | Clotho v2 (`CLAPv2/Clotho`): 3,839 clips, 19,021 captions, 16 kHz 64-band log-mel | Clotho test: 1,045 clips, 5,210 captions; ESC-50 (`ashraq/esc50`): 2,000 clips, 50 classes, zero-shot |
 
 MS MARCO triplets whose query or passage is in the dev subset are removed (2,326 rows: v1.1 dev queries are also

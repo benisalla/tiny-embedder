@@ -11,6 +11,8 @@ file are kept, so one modality can be measured at a time.
            BM25 | tiny-bert mean-pooled, no contrastive training | text_scratch (no pre-training) | text
     image  Flickr30k test (1,000 images, 5,000 captions): text->image and image->text Recall@1/5/10
            chance | untrained (random weights) | image_scratch (text tower not pre-trained) | image
+           CIFAR-10 (2,000 images, 10 classes, never trained on): image->image class retrieval mAP and P@10:
+           colour histogram + cosine | untrained | image_scratch | image
     audio  Clotho test (1,045 clips): text->audio and audio->text Recall@1/5/10
            chance | untrained | audio_scratch | audio
            ESC-50 (2,000 clips, 50 classes, never trained on): zero-shot accuracy from "the sound of <class>",
@@ -26,7 +28,7 @@ import numpy as np
 import torch
 
 from tiny_bert import load_checkpoint as load_bert
-from tiny_embedder.api import encode_mels, encode_texts
+from tiny_embedder.api import encode_mels, encode_pixels, encode_texts
 from tiny_embedder.bm25 import BM25
 from tiny_embedder.checkpoint import load_checkpoint
 from tiny_embedder.config import BERT_CKPT
@@ -167,7 +169,49 @@ def eval_image(args, device):
     rows = load_jsonl(os.path.join(d, "test.jsonl"))
     print("Flickr30k test")
     make = lambda m, tok: ImageCaptions(images, rows, tok, m.config.image_size, None, m.config.text_max_len)  # noqa: E731
-    return {"flickr30k_test": cross_modal(args, device, "image", IMAGE_MODELS, make, image_text_eval, len(rows))}
+    out = {"flickr30k_test": cross_modal(args, device, "image", IMAGE_MODELS, make, image_text_eval, len(rows))}
+    if os.path.exists(os.path.join(d, "cifar10.npy")):
+        out["cifar10"] = eval_image_search(args, device, d)
+    return out
+
+
+def colour_histogram(images, bins=8):
+    """Joint RGB histogram (bins^3), square-rooted and L2-normalised: the classic no-learning image baseline."""
+    q = (images.astype(np.int32) * bins) // 256  # (n, h, w, 3)
+    codes = (q[..., 0] * bins + q[..., 1]) * bins + q[..., 2]
+    H = np.stack([np.bincount(c.ravel(), minlength=bins ** 3) for c in codes]).astype(np.float32)
+    H = np.sqrt(H / H.sum(1, keepdims=True))
+    return H / np.linalg.norm(H, axis=1, keepdims=True)
+
+
+def eval_image_search(args, device, d):
+    """Image -> image: every CIFAR-10 image queries the 1,999 others; right = same class."""
+    print("CIFAR-10 (image -> image)")
+    images = np.load(os.path.join(d, "cifar10.npy"))  # (n, 108, 108, 3) uint8
+    labels = np.array([r["label"] for r in load_jsonl(os.path.join(d, "cifar10.jsonl"))])
+    n_same = (labels == labels[0]).sum() - 1
+    res = {"n_images": len(labels), "n_classes": int(len(set(labels))), "models": {}}
+    res["models"]["chance"] = {"label": "chance", "mAP": n_same / (len(labels) - 1), "P@10": n_same / (len(labels) - 1)}
+    H = colour_histogram(images)
+    mAP, p10 = average_precision(H @ H.T, labels)
+    res["models"]["colour_hist"] = {"label": "colour histogram + cosine", "mAP": mAP, "P@10": p10}
+
+    candidates = [(n, l) for n, l in IMAGE_MODELS.items() if os.path.exists(os.path.join(args.ckpt_dir, f"{n}.pt"))]
+    if candidates:
+        candidates.append(("untrained", "untrained (random weights)"))
+    for name, label in candidates:
+        if name == "untrained":
+            m, _, _ = untrained(os.path.join(args.ckpt_dir, f"{candidates[0][0]}.pt"), device)
+        else:
+            m, _, _ = load_checkpoint(os.path.join(args.ckpt_dir, f"{name}.pt"), device)
+        size = m.config.image_size
+        top = (images.shape[1] - size) // 2  # the center crop the model was tested on
+        V = encode_pixels(m, np.ascontiguousarray(images[:, top:top + size, top:top + size]), device)
+        mAP, p10 = average_precision(V @ V.T, labels)
+        res["models"][name] = {"label": label, "mAP": mAP, "P@10": p10}
+    for name, m in res["models"].items():
+        print(f"  {name:14s} " + " ".join(f"{k} {v:.3f}" for k, v in m.items() if k != "label"), flush=True)
+    return res
 
 
 def average_precision(sims, labels):

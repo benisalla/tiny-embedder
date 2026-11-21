@@ -143,8 +143,11 @@ def test_family_engines_from_model_store(make_model, tmp_path, monkeypatch):
     images = family.image_engine(device="cpu")
     pics = [np.random.randint(0, 255, (40, 60, 3), dtype=np.uint8) for _ in range(4)]
     images.add(pics)
+    assert images.search(pics[2], k=1)[0].id == 2  # image -> the same image first
     assert len(images.search("a dog on the beach", k=3)) == 3  # text -> image
 
     sounds = family.audio_engine(device="cpu")
-    sounds.add([(np.random.randn(16000).astype(np.float32), 16000) for _ in range(3)])
+    clips = [(np.random.randn(16000).astype(np.float32), 16000) for _ in range(3)]
+    sounds.add(clips)
+    assert sounds.search(clips[1], k=1)[0].id == 1  # sound -> the same sound first
     assert len(sounds.search("rain on a window", k=2)) == 2  # text -> audio

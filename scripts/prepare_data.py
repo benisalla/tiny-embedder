@@ -169,6 +169,30 @@ def prepare_image(out, workers=8):
         print(f"  {split}: {len(part)} images, {sum(len(json.loads(r['raw'])) for r in part)} captions")
 
 
+def prepare_image_search(out, n=2000, seed=0):
+    """
+    Image -> image search: CIFAR-10 test, n images (n / 10 per class), stored like Flickr30k (108 px squares).
+    Every image queries all the others; a result is right when it shows the same class (scripts/evaluate_all.py).
+    """
+    from PIL import Image
+    path = os.path.join(out, "cifar10.npy")
+    if os.path.exists(path):
+        print(f"CIFAR-10: kept {path}")
+        return
+    os.makedirs(out, exist_ok=True)
+    print("CIFAR-10 (image -> image search)")
+    rows = read_parquet(hub_files("uoft-cs/cifar10", "plain_text/test-*.parquet"))
+    rng = np.random.default_rng(seed)
+    labels = np.array([r["label"] for r in rows])
+    keep = np.sort(np.concatenate([rng.choice(np.where(labels == c)[0], n // 10, replace=False) for c in range(10)]))
+    images = [square(Image.open(io.BytesIO(rows[i]["img"]["bytes"]))) for i in keep]
+    np.save(path, np.stack(images))
+    names = ["airplane", "automobile", "bird", "cat", "deer", "dog", "frog", "horse", "ship", "truck"]
+    write_jsonl(os.path.join(out, "cifar10.jsonl"),
+                [{"image": j, "label": int(labels[i]), "category": names[labels[i]]} for j, i in enumerate(keep)])
+    print(f"  {len(keep)} images, 10 classes")
+
+
 # ---------------------------------------------------------------------------------------------- audio
 def split_captions(text):
     """
@@ -246,6 +270,8 @@ def main(argv=None):
         prepare_text(os.path.join(args.data_dir, "text"))
     if "image" in parts:
         prepare_image(os.path.join(args.data_dir, "image"), args.workers)
+    if "image" in parts or "image_search" in parts:
+        prepare_image_search(os.path.join(args.data_dir, "image"))
     if "audio" in parts:
         prepare_audio(os.path.join(args.data_dir, "audio"), args.workers)
 
