@@ -50,3 +50,24 @@ def test_sanity_check_script(bert_ckpt, tmp_path):
     sanity.main(["--bert_ckpt", bert_ckpt, "--data_dir", str(tmp_path / "none"), "--batch", "8", "--steps", "120",
                  "--out", str(out)])
     assert all(r["ok"] for r in json.load(open(out)))
+
+
+def test_zero_shot_and_data_tables(tmp_path):
+    ev = load_script("evaluate_all")
+    V = np.eye(3, dtype=np.float32)
+    T = np.stack([np.eye(3, dtype=np.float32)] * 2, axis=1)  # (3 classes, 2 prompts, d)
+    acc = ev.zero_shot(V, T, np.array([0, 1, 1]), ks=(1, 2))
+    assert acc["top1"] == 2 / 3 and acc["top2"] >= acc["top1"]
+    plot = load_script("plot_metrics")
+    sources = [{"modality": "image", "source": "coco", "role": "train", "items": 10, "captions": 50},
+               {"modality": "image", "source": "coco", "role": "test", "items": 5, "captions": 25},
+               {"modality": "text", "source": "squad_dev", "role": "test", "rows": 3, "documents": 2}]
+    md = plot.readme_data(sources)
+    assert "10 images, 50 captions" in md and "5 images, 25 captions" in md and "3 queries, 2 documents" in md
+    page = tmp_path / "index.html"
+    page.write_text('<script id="data-sources" type="application/json">[]</script>')
+    readme = tmp_path / "README.md"
+    readme.write_text("x\n<!-- DATA -->\nold\n<!-- /DATA -->\n")
+    json.dump(sources, open(tmp_path / "sources.json", "w"))
+    plot.main(["--data_only", "--sources", str(tmp_path / "sources.json"), "--page", str(page), "--readme", str(readme)])
+    assert "COCO" in page.read_text() and "old" not in readme.read_text() and "50 captions" in readme.read_text()

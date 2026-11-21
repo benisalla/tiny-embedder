@@ -15,13 +15,15 @@ vector. Project page: [`docs/index.html`](docs/index.html).
 
 <!-- RESULTS -->
 **Pending full training.** No benchmark numbers yet: the models are built and tested but not trained.
-`bash scripts/benchmark.sh` trains the 6 runs, measures everything and writes the tables here.
+`bash scripts/benchmark.sh` trains the 6 runs (10k text, 20k image, 20k audio steps by default; it prints the
+estimated time first), measures everything and writes the tables here.
 
 Planned: text on SQuAD dev / MS MARCO dev subset / SciFact (Recall@1/5/10/100, MRR@10, nDCG@10) vs BM25, the same
 model without pre-training, raw tiny-bert, and all-MiniLM-L6-v2 as a bigger reference; image on Flickr30k test and
-audio on Clotho test (Recall@1/5/10 both ways) vs chance, untrained and no-pre-training; ESC-50 zero-shot accuracy,
-mAP and P@10 vs log-mel statistics + cosine (sound → sound search); CIFAR-10 image → image search, mAP and P@10
-vs colour histogram + cosine.
+COCO Karpathy 5k test, audio on Clotho, AudioCaps and MusicCaps held-out test (Recall@1/5/10 both ways) vs chance,
+untrained and no-pre-training; CIFAR-100 test and Tiny-ImageNet validation zero-shot top-1 / top-5; ESC-50 and GTZAN
+zero-shot accuracy, mAP and P@10 vs log-mel statistics + cosine (sound → sound, music → music search); CIFAR-10
+image → image search, mAP and P@10 vs colour histogram + cosine.
 <!-- /RESULTS -->
 
 **Sanity check only** (`python scripts/sanity_check.py`, CPU, ~1 s each): tiny towers overfit one batch of 16 real
@@ -38,11 +40,11 @@ pairs from the validation data. This proves the pipeline learns, not that the mo
 ```bash
 git clone https://github.com/benisalla/tiny-embedder && cd tiny-embedder
 uv venv --python 3.13 .venv && uv pip install -e ".[data,bench,test]"
-python scripts/prepare_data.py                      # datasets -> data/ (~15 GB of downloads)
+python scripts/prepare_data.py                      # datasets -> data/ (~60 GB of downloads, resumable)
 python scripts/train.py --modality text             # text | image | audio -> checkpoints/<modality>.pt
 python scripts/evaluate_all.py                      # -> docs/assets/results.json
 bash scripts/benchmark.sh                           # everything: 6 runs, evaluation, plots
-QUICK=1 bash scripts/benchmark.sh                   # the same, 20 CPU steps per run, in /tmp
+QUICK=1 bash scripts/benchmark.sh                   # the same on the CPU: small towers, 20 steps per run, in /tmp
 python scripts/sanity_check.py                      # CPU, seconds: each model overfits a small batch
 ```
 
@@ -75,15 +77,24 @@ raw `nn.Module`.
 
 ## Data
 
-| | Train | Test (never trained on) |
-|---|---|---|
-| text | MS MARCO triplets with a BM25 hard negative (`sentence-transformers/msmarco-bm25`, `triplet`), 499,605 rows; SQuAD v1.1 train, 85,874 question → paragraph pairs, hard negative = another paragraph of the same article | SQuAD dev (10,570 questions, 2,067 paragraphs); MS MARCO v1.1 dev subset (2,000 queries, 16,213 passages); BeIR SciFact (300 claims, 5,183 abstracts) |
-| image | Flickr30k (`nlphuji/flickr30k`), Karpathy split: 29,000 images, 145,000 captions, stored at 108 px, seen at 96 px | Flickr30k test: 1,000 images, 5,000 captions; CIFAR-10 (`uoft-cs/cifar10`): 2,000 test images, 10 classes, image → image |
-| audio | Clotho v2 (`CLAPv2/Clotho`): 3,839 clips, 19,021 captions, 16 kHz 64-band log-mel | Clotho test: 1,045 clips, 5,210 captions; ESC-50 (`ashraq/esc50`): 2,000 clips, 50 classes, zero-shot |
+Counts measured on the prepared files (`python scripts/prepare_data.py --summary` -> `data/sources.json`, table
+written by `scripts/plot_metrics.py`). The test column is never trained on.
 
-MS MARCO triplets whose query or passage is in the dev subset are removed (2,326 rows: v1.1 dev queries are also
-in the v2.1 training set). `CLAPv2/Clotho` stores the 5 captions of a clip joined in one string; they are split back
-at sentence starts (`prepare_data.split_captions`), giving ~5 per clip.
+<!-- DATA -->
+<!-- /DATA -->
+
+Each training batch mixes the sources by weight (`TrainConfig.text_mix / image_mix / audio_mix`; a source missing on
+disk is dropped, the rest renormalised): text MS MARCO 40%, NQ 20%, GooAQ 20%, SQuAD 20%; images COCO 35%,
+Flickr30k 25%, Tiny-ImageNet 25%, CIFAR-100 15%; audio AudioCaps 35%, Clotho 15%, MACS 7.5%, WavText5K 7.5%,
+MusicCaps 20%, Song Describer 5%, FMA genres 10%. Class sets have no captions: each step draws one of 8 prompts
+(`tiny_embedder.data.PROMPTS`: "a photo of a {}.", "a {} in the wild.", ... / "a {} song.", "{} music.", ...). Long
+recordings (songs, FMA) give a random 10 s window per step; the test code averages the windows of the whole clip.
+
+Leaks: a text training row whose query or passage is in a test set, or anywhere in MS MARCO v1.1 validation (which
+tiny-reranker tests on), is removed; NQ and GooAQ hard negatives are BM25's best wrong answer (tiny-nn-search's BM25).
+COCO train never holds a Karpathy-test image; an AudioCaps training clip with the same audio as an AudioCaps or
+MusicCaps test clip is dropped (`CLAPv2/AudioCaps` keeps no YouTube ids: one row per caption, grouped by audio hash). `CLAPv2/Clotho` stores the 5 captions of a clip joined in one string; they are
+split back at sentence starts (`prepare_data.split_captions`), giving ~5 per clip.
 
 ## Project structure
 
@@ -94,14 +105,16 @@ tiny_embedder/
   audio.py        resampling, mel filterbank, log-mel (plain torch), AudioTower
   model.py        TextModel, ImageTextModel, AudioTextModel
   loss.py         InfoNCE: in-batch + hard negatives, symmetric, duplicate masking
-  data.py         token caches (memory-mapped), triplets, image-caption and audio-caption batches
+  data.py         token caches (memory-mapped), triplets, image-caption and audio-caption batches, class prompts,
+                  the training mixture (MixtureSampler, MediaMixture) and the held-out sets
   training.py     training loop, validation measures
   metrics.py      Recall@k, MRR@10, nDCG@10
   bm25.py         BM25 baseline
   api.py          TextEmbedder, ImageEmbedder, AudioEmbedder
   checkpoint.py   save / load
 scripts/
-  prepare_data.py  train.py  sanity_check.py  evaluate_all.py  plot_metrics.py  benchmark.sh
+  prepare_data.py  train.py  sanity_check.py  evaluate_all.py  plot_metrics.py  export_examples.py
+  estimate_time.py  benchmark.sh
 tests/
 docs/index.html   project page;  docs/assets/  results.json + plots
 ```
@@ -113,7 +126,9 @@ docs/index.html   project page;  docs/assets/  results.json + plots
 ```
 
 Shapes, normalisation, loss sanity, padding invariance, save / load, overfitting a tiny batch, resampling and
-mel features, metrics, BM25, two steps of `scripts/train.py` for each modality, and `scripts/sanity_check.py`.
+mel features, metrics, BM25, two steps of `scripts/train.py` for each modality, and `scripts/sanity_check.py`; the
+mixture sampler (weights kept, test sets never sampled), prompt templates, the leak filter and every data loader of
+`scripts/prepare_data.py` on tiny synthetic samples (no download).
 
 ## Trained models
 

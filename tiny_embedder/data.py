@@ -2,14 +2,19 @@
 Training data, already prepared on disk by scripts/prepare_data.py:
 
     data/text/train.jsonl        {"query", "pos", "neg", "source"}   MS MARCO (BM25 negative) + SQuAD (same-article negative)
-    data/text/val.jsonl          the same, held out (model selection)
+    data/text/train_<src>.jsonl  the same for Natural Questions and GooAQ (BM25 negatives)
+    data/text/val_<src>.jsonl    the same, held out (model selection)
     data/text/eval/<name>/       corpus.jsonl, queries.jsonl, qrels.json  (the benchmark, never trained on)
     data/image/<split>.npy       uint8 (N, S, S, 3) images, S = stored size (cropped to image_size when used)
-    data/image/<split>.jsonl     {"image": row of the .npy, "captions": [...]}
+    data/image/<split>.jsonl     {"image": row of the .npy, "captions": [...]}  or  {"image", "label", "category"}
     data/audio/<split>_mel.npy   float16 (total frames, n_mels): every clip's log-mel, one after the other
-    data/audio/<split>.jsonl     {"offset", "frames", "captions": [...]} (+ "label", "fold" for ESC-50)
+    data/audio/<split>.jsonl     {"offset", "frames", "captions": [...]}  or  {"offset", "frames", "label", "category"}
 
-Texts are tokenized once with tiny-bert's tokenizer and cached next to the data (TokenStore).
+Class sets (Tiny-ImageNet, CIFAR-100, FMA genres) have no captions: their caption is one of PROMPTS filled with the
+class name, drawn again at every step. Training batches mix the sources by sampling weights (MixtureSampler,
+TrainConfig.{text,image,audio}_mix); the test sets (HELD_OUT) are never part of a mixture.
+Texts are tokenized once with tiny-bert's tokenizer and cached next to the data (TokenStore), under a name that
+holds the data files' stamp and the tokenizer's hash: new data or a new tokenizer = a new cache.
 """
 import hashlib
 import json
@@ -40,6 +45,113 @@ def tokenizer_fingerprint(tokenizer):
     return hashlib.sha1(json.dumps(tokenizer.merges).encode()).hexdigest()[:10]
 
 
+def data_stamp(*paths):
+    """A short id of data files (name, size, modification time): a token cache made from other files is not reused."""
+    key = [(os.path.basename(p), os.path.getsize(p), os.stat(p).st_mtime_ns) for p in paths]
+    return hashlib.sha1(json.dumps(key).encode()).hexdigest()[:8]
+
+
+# ---------------------------------------------------------------------------------------------- sources
+# training sources -> their prepared file (data/<modality>/<file>.jsonl); everything in HELD_OUT is a test set
+TEXT_TRAIN = {"msmarco": "train", "squad": "train", "nq": "train_nq", "gooaq": "train_gooaq"}
+IMAGE_TRAIN = {"coco": "coco_train", "flickr30k": "train", "tinyimagenet": "tinyimagenet_train",
+               "cifar100": "cifar100_train"}
+AUDIO_TRAIN = {"audiocaps": "audiocaps_train", "clotho": "train", "macs": "macs_train", "wavtext5k": "wavtext5k_train",
+               "musiccaps": "musiccaps_train", "songdescriber": "songdescriber_train", "fma": "fma_train"}
+TRAIN_SOURCES = {"text": TEXT_TRAIN, "image": IMAGE_TRAIN, "audio": AUDIO_TRAIN}
+VAL_SETS = {"image": {"flickr30k": "val", "coco": "coco_val"}, "audio": {"clotho": "val", "audiocaps": "audiocaps_val"}}
+HELD_OUT = {
+    "text": {"eval/squad_dev", "eval/msmarco_dev", "eval/scifact"},
+    "image": {"test", "coco_test", "cifar10", "cifar100_test", "tinyimagenet_val"},
+    "audio": {"test", "esc50", "gtzan", "audiocaps_test", "musiccaps_test"},
+}
+
+# captions of class sets: one template, filled with the class name, drawn per step
+PROMPTS = {
+    "image": ["a photo of a {}.", "a {} in the wild.", "a close-up photo of the {}.", "a picture of a {}.",
+              "a blurry photo of a {}.", "a cropped photo of the {}.", "a bright photo of a {}.", "a good photo of the {}."],
+    "music": ["a {} song.", "{} music.", "a {} track.", "a piece of {} music.", "a {} recording.",
+              "the sound of {} music.", "a {} tune.", "music in the {} style."],
+}
+PROMPT_KIND = {"tinyimagenet": "image", "cifar100": "image", "fma": "music"}
+
+
+def prompt_texts(names, kind):
+    """Every prompt of `kind` for every class name: (n_classes, n_prompts) list of lists."""
+    return [[t.format(n) for t in PROMPTS[kind]] for n in names]
+
+
+def parse_mix(spec):
+    """ "coco:0.35,flickr30k:0.25" -> {"coco": 0.35, "flickr30k": 0.25} """
+    out = {}
+    for part in filter(None, (p.strip() for p in str(spec).split(","))):
+        name, _, w = part.partition(":")
+        out[name.strip()] = float(w) if w else 1.0
+    return out
+
+
+def training_files(modality, data_dir):
+    """{source: path of its .jsonl} for the training sources prepared on disk (never a HELD_OUT file)."""
+    out = {}
+    for source, stem in TRAIN_SOURCES[modality].items():
+        assert stem not in HELD_OUT[modality], (source, stem)
+        path = os.path.join(data_dir, f"{stem}.jsonl")
+        if os.path.exists(path):
+            out[source] = path
+    return out
+
+
+class MixtureSampler:
+    """
+        How many rows of a batch each source gives, by sampling weights.
+
+        weights   {source: w}: sources without data are dropped and the rest renormalised; sources with data but
+                  no weight share what is left of 1 (in proportion to their size); None = proportional to size.
+        counts    floor(b * p) rows each, the b - sum(floor) remaining rows by systematic sampling on the fractional
+                  parts: every source gets b * p rows on average, exactly, and never more than one row of rounding.
+        held_out  names that must never be sampled (a test set passed by mistake is an error, not a warning).
+    """
+
+    def __init__(self, sizes, weights=None, held_out=()):
+        sizes = {s: int(n) for s, n in sizes.items() if n > 0}
+        bad = set(sizes) & set(held_out)
+        assert not bad, f"held-out set(s) in a training mixture: {sorted(bad)}"
+        assert sizes, "no training data"
+        total = sum(sizes.values())
+        if not weights:
+            w = {s: n / total for s, n in sizes.items()}
+        else:
+            w = {s: float(v) for s, v in weights.items() if s in sizes and v > 0}
+            rest = [s for s in sizes if s not in weights]
+            left = max(0.0, 1.0 - sum(w.values()))
+            if rest and left > 0:
+                n_rest = sum(sizes[s] for s in rest)
+                w.update({s: left * sizes[s] / n_rest for s in rest})
+            if not w:
+                w = {s: n / total for s, n in sizes.items()}
+        z = sum(w.values())
+        self.sources = sorted(w)
+        self.p = np.array([w[s] / z for s in self.sources])
+        self.sizes = sizes
+
+    @property
+    def weights(self):
+        return dict(zip(self.sources, self.p.tolist()))
+
+    def counts(self, b, rng=random):
+        """-> {source: rows} summing to b."""
+        exact = b * self.p
+        base = np.floor(exact).astype(int)
+        frac = exact - base
+        r = b - int(base.sum())
+        if r > 0:  # systematic sampling: r points u, u + 1, ... on the cumulative fractional parts
+            edges = np.cumsum(frac)
+            u = rng.random()
+            for k in range(r):
+                base[min(int(np.searchsorted(edges, u + k, side="right")), len(base) - 1)] += 1
+        return {s: int(n) for s, n in zip(self.sources, base) if n > 0}
+
+
 class TokenStore:
     """
     A list of texts, each tokenized once (no [CLS] / [SEP]), stored flat: ids[offsets[i]:offsets[i + 1]].
@@ -55,7 +167,7 @@ class TokenStore:
             self.offsets = np.load(cache + ".offsets.npy", mmap_mode="r")
             assert texts is None or len(self.offsets) == len(texts) + 1, f"stale cache {cache}"
         else:
-            seqs = [s[:max_tokens] for s in tokenizer.encode_many(texts)]
+            seqs = [s[:max_tokens] for s in tokenizer.encode_many(texts, workers=4)]
             self.offsets = np.cumsum([0] + [len(s) for s in seqs]).astype(np.int64)
             dtype = np.uint16 if len(tokenizer) < 65536 else np.int32
             self.ids = np.fromiter((t for s in seqs for t in s), dtype=dtype, count=int(self.offsets[-1]))
@@ -103,26 +215,26 @@ class TextTriplets:
             self.store = TokenStore(None, tokenizer, cache)
         self.q, self.p, self.n, self.source = index["q"], index["p"], index["n"], index["source"]
         self.qlen, self.dlen = query_max_len, doc_max_len
-        self.mix = mix or {}
         self.pools = {s: np.flatnonzero(self.source == s) for s in np.unique(self.source)}
-        rest = [p for s, p in self.pools.items() if s not in self.mix]
-        self.rest = np.concatenate(rest) if rest else np.arange(len(self))
+        self.sampler = MixtureSampler({s: len(p) for s, p in self.pools.items()}, mix or None, HELD_OUT["text"])
 
     @classmethod
     def from_jsonl(cls, path, tokenizer, cache, **kwargs):
         """
-        Read a (big) jsonl once, streaming it; the row -> text index arrays and the token ids are cached next to
-        `cache`, so later runs only memory-map numpy arrays (no strings in RAM).
+        Read (big) jsonl files once, streaming them (`path`: one path or a list); the row -> text index arrays and
+        the token ids are cached next to `cache`, so later runs only memory-map numpy arrays (no strings in RAM).
         """
+        paths = [path] if isinstance(path, str) else list(path)
         index_path = f"{cache}.{tokenizer_fingerprint(tokenizer)}.index.npz"
         if os.path.exists(index_path):
             return cls(None, tokenizer, cache, index=dict(np.load(index_path)), **kwargs)
 
         def rows():
-            with open(path, encoding="utf-8") as f:
-                for line in f:
-                    if line.strip():
-                        yield json.loads(line)
+            for p in paths:
+                with open(p, encoding="utf-8") as f:
+                    for line in f:
+                        if line.strip():
+                            yield json.loads(line)
         data = cls(rows(), tokenizer, cache, **kwargs)
         np.savez(index_path, q=data.q, p=data.p, n=data.n, source=data.source)
         return data
@@ -137,13 +249,11 @@ class TextTriplets:
         return q, d, neg, torch.as_tensor(self.p[ix], device=device)
 
     def random_batch(self, batch_size, device, rng=random, hard_negatives=True):
-        """b random rows; with `mix` = {"squad": 0.3}, that share of the rows comes from that source."""
+        """b random rows, taken from the sources by the mixture weights (`mix` = {"msmarco": 0.4, ...})."""
         ix = []
-        for s, frac in self.mix.items():
-            pool = self.pools.get(s)
-            if pool is not None and len(pool):
-                ix += [int(pool[rng.randrange(len(pool))]) for _ in range(int(round(batch_size * frac)))]
-        ix += [int(self.rest[rng.randrange(len(self.rest))]) for _ in range(batch_size - len(ix))]
+        for s, k in self.sampler.counts(batch_size, rng).items():
+            pool = self.pools[s]
+            ix += [int(pool[rng.randrange(len(pool))]) for _ in range(k)]
         return self.batch(np.array(ix), device, hard_negatives)
 
 
@@ -177,28 +287,47 @@ def crop_images(x, size, train, rng=random):
     return torch.cat(out)
 
 
+def caption_table(rows, prompts=None):
+    """
+    The captions of a set of rows -> (texts, caps_of, owner, groups).
+        captioned rows   their own captions; owner[c] = the row of caption c; group of a row = the row
+        class rows       (no "captions", a "label" and a "category", and `prompts` given): every prompt filled with
+                         the class name, shared by all the rows of the class; owner = None; group = the class
+    caps_of[i]: the caption indices of row i (a random one is drawn each time row i is in a batch).
+    """
+    if prompts is not None and rows and "captions" not in rows[0]:
+        names = dict(sorted({(r["label"], r["category"]) for r in rows}))
+        texts, of_class = [], {}
+        for label, name in names.items():
+            of_class[label] = list(range(len(texts), len(texts) + len(prompts)))
+            texts += [t.format(name) for t in prompts]
+        return texts, [of_class[r["label"]] for r in rows], None, np.array([r["label"] for r in rows])
+    caps = [(i, c) for i, r in enumerate(rows) for c in r.get("captions", [])]
+    caps_of = [[] for _ in rows]
+    for k, (i, _) in enumerate(caps):
+        caps_of[i].append(k)
+    return [c for _, c in caps], caps_of, np.array([i for i, _ in caps], dtype=np.int64), np.arange(len(rows))
+
+
 class ImageCaptions:
     """
-        Images (uint8, stored at S x S) and their captions (Flickr30k: 5 per image).
+        Images (uint8, stored at S x S) and their captions (Flickr30k / COCO: 5 per image), or class prompts
+        (Tiny-ImageNet, CIFAR-100: rows with a "category", `prompts` = PROMPTS["image"]).
         A batch has b different images, one random caption each.
 
         Tensor          Type            Shape        (random_batch)
         ===========================================================================
         images          float           (b, 3, size, size)
         idx             long            (b, s)       captions
-        groups          long            (b,)         image id
+        groups          long            (b,)         image id (class id for class prompts)
         ===========================================================================
     """
 
-    def __init__(self, images, rows, tokenizer, image_size, cache=None, caption_max_len=64):
+    def __init__(self, images, rows, tokenizer, image_size, cache=None, caption_max_len=64, prompts=None):
         self.images = images
         self.rows = rows
-        caps = [(i, c) for i, r in enumerate(rows) for c in r["captions"]]
-        self.cap_image = np.array([i for i, _ in caps])
-        self.store = TokenStore([c for _, c in caps], tokenizer, cache)
-        self.caps_of = [[] for _ in rows]
-        for k, i in enumerate(self.cap_image):
-            self.caps_of[i].append(k)
+        texts, self.caps_of, self.cap_image, self.groups = caption_table(rows, prompts)
+        self.store = TokenStore(texts, tokenizer, cache if self.cap_image is not None else None)
         self.size, self.max_len = image_size, caption_max_len
 
     def __len__(self):
@@ -212,7 +341,39 @@ class ImageCaptions:
         ix = rng.sample(range(len(self)), min(batch_size, len(self)))
         caps = [rng.choice(self.caps_of[i]) for i in ix]
         idx = self.store.batch(caps, self.max_len, device)
-        return self.pixels(ix, device, train, rng), idx, torch.tensor(ix, device=device)
+        return self.pixels(ix, device, train, rng), idx, torch.as_tensor(self.groups[ix], device=device)
+
+
+class MediaMixture:
+    """
+        Several image-caption (or audio-caption) sets as one training set: each batch takes rows from every
+        source by the mixture weights (MixtureSampler), then the parts are concatenated. Captions are padded to the
+        longest one; group ids get an offset per source (two sources never share a group).
+
+        parts       {source: ImageCaptions or AudioCaptions}
+        text_pos    position of the caption ids in the parts' batches (1 for images, 2 for audio)
+    """
+
+    def __init__(self, parts, weights=None, held_out=(), text_pos=1):
+        self.parts = parts
+        self.sampler = MixtureSampler({s: len(p) for s, p in parts.items()}, weights, held_out)
+        self.offset = {s: k << 40 for k, s in enumerate(sorted(parts))}
+        self.text_pos = text_pos
+
+    def __len__(self):
+        return sum(len(p) for p in self.parts.values())
+
+    def random_batch(self, batch_size, device, rng=random, train=True):
+        batches = []
+        for s, k in self.sampler.counts(batch_size, rng).items():
+            b = list(self.parts[s].random_batch(k, "cpu", rng, train=train))
+            b[-1] = b[-1] + self.offset[s]
+            batches.append(b)
+        pad = next(iter(self.parts.values())).store.tokenizer.pad_id
+        s_max = max(b[self.text_pos].size(1) for b in batches)
+        for b in batches:
+            b[self.text_pos] = F.pad(b[self.text_pos], (0, s_max - b[self.text_pos].size(1)), value=pad)
+        return tuple(torch.cat([b[j] for b in batches]).to(device) for j in range(len(batches[0])))
 
 
 # ---------------------------------------------------------------------------------------------- audio
@@ -240,17 +401,17 @@ class AudioCaptions:
         mel             float           (b, n_mels, clip_frames)
         frames          long            (b,)         real frames (shorter clips are padded)
         idx             long            (b, s)       captions
-        groups          long            (b,)         clip id
+        groups          long            (b,)         clip id (genre id for genre prompts)
         ===========================================================================
+
+    Captions: the clip's own (Clotho, AudioCaps, MusicCaps, ...) or, for class rows (FMA genres), one of `prompts`
+    (PROMPTS["music"]) with the class name. Clips longer than clip_frames give a random window while training.
     """
 
-    def __init__(self, mels, rows, tokenizer, clip_frames, cache=None, caption_max_len=64):
+    def __init__(self, mels, rows, tokenizer, clip_frames, cache=None, caption_max_len=64, prompts=None):
         self.mels, self.rows, self.clip_frames, self.max_len = mels, rows, clip_frames, caption_max_len
-        caps = [(i, c) for i, r in enumerate(rows) for c in r.get("captions", [])]
-        self.store = TokenStore([c for _, c in caps], tokenizer, cache) if caps else None
-        self.caps_of = [[] for _ in rows]
-        for k, (i, _) in enumerate(caps):
-            self.caps_of[i].append(k)
+        texts, self.caps_of, self.cap_clip, self.groups = caption_table(rows, prompts)
+        self.store = TokenStore(texts, tokenizer, cache if self.cap_clip is not None else None) if texts else None
 
     def __len__(self):
         return len(self.rows)
@@ -278,4 +439,4 @@ class AudioCaptions:
             mel = spec_augment(mel, frames, rng)
         caps = [rng.choice(self.caps_of[i]) for i in ix]
         idx = self.store.batch(caps, self.max_len, device)
-        return mel.to(device), frames.to(device), idx, torch.tensor(ix, device=device)
+        return mel.to(device), frames.to(device), idx, torch.as_tensor(self.groups[ix], device=device)

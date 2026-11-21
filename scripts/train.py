@@ -1,11 +1,14 @@
 """
 Train one embedder with a contrastive loss (data from scripts/prepare_data.py, text tower from tiny-bert).
 
-    python scripts/train.py --modality text                    # MS MARCO + SQuAD bi-encoder -> checkpoints/text.pt
-    python scripts/train.py --modality image                   # CLIP on Flickr30k            -> checkpoints/image.pt
-    python scripts/train.py --modality audio                   # CLAP on Clotho               -> checkpoints/audio.pt
+    python scripts/train.py --modality text     # MS MARCO + NQ + GooAQ + SQuAD bi-encoder          -> checkpoints/text.pt
+    python scripts/train.py --modality image    # CLIP: COCO + Flickr30k + Tiny-ImageNet + CIFAR-100   -> checkpoints/image.pt
+    python scripts/train.py --modality audio    # CLAP: AudioCaps, Clotho, MACS, WavText5K, MusicCaps,
+                                                #       Song Describer, FMA genres                     -> checkpoints/audio.pt
     python scripts/train.py --modality text --bert_init false --ckpt_name text_scratch.pt   # no tiny-bert pre-training
 
+Each batch mixes the training sources found in data/ by --text_mix / --image_mix / --audio_mix
+("coco:0.35,flickr30k:0.25,..."); validation: the held-out val split of each source (never its test set).
 Every field of ModelConfig / TrainConfig is a flag (--max_iters 2000 --proj_dim 128 --bert_ckpt path ...).
 """
 import json
@@ -18,7 +21,8 @@ import torch
 
 from tiny_embedder.checkpoint import new_model
 from tiny_embedder.config import ModelConfig, TrainConfig
-from tiny_embedder.data import AudioCaptions, ImageCaptions, TextTriplets, load_jsonl
+from tiny_embedder.data import (HELD_OUT, PROMPT_KIND, PROMPTS, VAL_SETS, AudioCaptions, ImageCaptions, MediaMixture,
+                                TextTriplets, data_stamp, load_jsonl, parse_mix, training_files)
 from tiny_embedder.runtime import parse_config_args, resolve_device, setup_torch
 from tiny_embedder.training import (Prefetch, audio_text_eval, autocast, build_optimizer, image_text_eval,
                                     text_retrieval_eval, train)
@@ -61,12 +65,16 @@ def main(argv=None):
 
     if modality == "text":
         lens = dict(query_max_len=cfg.query_max_len, doc_max_len=mcfg.text_max_len)
-        train_data = TextTriplets.from_jsonl(os.path.join(data_dir, "train.jsonl"), tokenizer, cache("train"),
-                                             mix={"squad": cfg.squad_frac}, **lens)
-        vals = {s: TextTriplets.from_jsonl(os.path.join(data_dir, f"val_{s}.jsonl"), tokenizer, cache(f"val_{s}"),
-                                           **lens) for s in ("msmarco", "squad")}
-        val_all = TextTriplets(load_jsonl(os.path.join(data_dir, "val_msmarco.jsonl"))
-                               + load_jsonl(os.path.join(data_dir, "val_squad.jsonl")), tokenizer, cache("val"), **lens)
+        files = sorted(set(training_files("text", data_dir).values()))
+        train_data = TextTriplets.from_jsonl(files, tokenizer, cache(f"train.{data_stamp(*files)}"),
+                                             mix=parse_mix(cfg.text_mix), **lens)
+        vals = {}
+        for s in ("msmarco", "squad", "nq", "gooaq"):
+            path = os.path.join(data_dir, f"val_{s}.jsonl")
+            if os.path.exists(path):
+                vals[s] = TextTriplets.from_jsonl(path, tokenizer, cache(f"val_{s}.{data_stamp(path)}"), **lens)
+        val_rows = [r for s in vals for r in load_jsonl(os.path.join(data_dir, f"val_{s}.jsonl"))]
+        val_all = TextTriplets(val_rows, tokenizer, None, **lens)
         hn = cfg.hard_negatives
         get_train = lambda: train_data.random_batch(cfg.batch_size, "cpu", rng, hn)  # noqa: E731
         get_val = lambda: val_all.random_batch(cfg.batch_size, device, val_rng, hn)  # noqa: E731
@@ -76,23 +84,38 @@ def main(argv=None):
             for s, v in vals.items():
                 out.update(text_retrieval_eval(m, v, device, ctx, name=s))
             return out
-        size = f"{len(train_data)} triplets ({int(cfg.squad_frac * 100)}% SQuAD per batch)"
+        mix = train_data.sampler.weights
     else:
         Data = ImageCaptions if modality == "image" else AudioCaptions
-        load = (lambda s: np.load(os.path.join(data_dir, f"{s}.npy"), mmap_mode="r")) if modality == "image" else \
-            (lambda s: np.load(os.path.join(data_dir, f"{s}_mel.npy"), mmap_mode="r"))
         arg = mcfg.image_size if modality == "image" else mcfg.clip_frames
-        split = {s: Data(load(s), load_jsonl(os.path.join(data_dir, f"{s}.jsonl")), tokenizer, arg, cache(s),
-                         mcfg.text_max_len) for s in ("train", "val")}
-        get_train = lambda: split["train"].random_batch(cfg.batch_size, "cpu", rng, train=True)  # noqa: E731
-        get_val = lambda: split["val"].random_batch(cfg.batch_size, device, val_rng, train=False)  # noqa: E731
+
+        def load(stem, source=None):
+            path = os.path.join(data_dir, f"{stem}.jsonl")
+            media = np.load(os.path.join(data_dir, f"{stem}.npy" if modality == "image" else f"{stem}_mel.npy"),
+                            mmap_mode="r")
+            prompts = PROMPTS[PROMPT_KIND[source]] if source in PROMPT_KIND else None
+            return Data(media, load_jsonl(path), tokenizer, arg, cache(f"{stem}.{data_stamp(path)}"), mcfg.text_max_len,
+                        prompts=prompts)
+        parts = {s: load(os.path.basename(p)[:-len(".jsonl")], s) for s, p in training_files(modality, data_dir).items()}
+        train_data = MediaMixture(parts, parse_mix(cfg.image_mix if modality == "image" else cfg.audio_mix),
+                                  HELD_OUT[modality], text_pos=1 if modality == "image" else 2)
+        vals = {s: load(stem) for s, stem in VAL_SETS[modality].items()
+                if os.path.exists(os.path.join(data_dir, f"{stem}.jsonl"))}
+        first_val = next(iter(vals.values()))
+        get_train = lambda: train_data.random_batch(cfg.batch_size, "cpu", rng, train=True)  # noqa: E731
+        get_val = lambda: first_val.random_batch(cfg.batch_size, device, val_rng, train=False)  # noqa: E731
         measure = image_text_eval if modality == "image" else audio_text_eval
 
         def eval_fn(m):
-            r = measure(m, split["val"], device, ctx)
-            r["val_acc/mean_recall"] = float(np.mean(list(r.values())))  # mean of R@1/5/10 both ways
+            r = {}
+            for s, v in vals.items():
+                r.update({f"val/{s} {k}": x for k, x in measure(m, v, device, ctx, n=1000).items()})
+            for s in vals:  # mean of R@1/5/10 both ways, per validation set, then over the sets
+                r[f"val/{s}_mean_recall"] = float(np.mean([x for k, x in r.items() if k.startswith(f"val/{s} ")]))
+            r["val_acc/mean_recall"] = float(np.mean([r[f"val/{s}_mean_recall"] for s in vals]))
             return r
-        size = f"{len(split['train'])} train items"
+        mix = train_data.sampler.weights
+    size = f"{len(train_data)} train items, mixture " + ", ".join(f"{s} {w:.0%}" for s, w in mix.items())
 
     prefetch = Prefetch(get_train)
     get_batch_fns = {"train": lambda: to_device(prefetch(), device), "val": get_val}

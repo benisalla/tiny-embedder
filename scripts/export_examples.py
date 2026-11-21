@@ -9,12 +9,13 @@ Always exported: real samples of the test sets prepared by scripts/prepare_data.
     image_image  3 CIFAR-10 queries with 5 other pictures of the same class
     audio        4 Clotho test clips (the first 6 s, 16 kHz mono, OGG Vorbis + MP3) with their captions
     esc50        4 ESC-50 clips with their class
+    music        4 MusicCaps held-out clips with their expert caption, and the first GTZAN clip of 4 genres
     text         2 SQuAD dev and 2 MS MARCO dev queries with their right passage
 
 Model outputs are added only for a finished model: checkpoints/<name>.pt next to checkpoints/<name>.DONE, or the
 model store ($TINY_MODELS, default ~/.cache/tiny-models)/tiny-embedder/<name>.pt. They are computed here, on the CPU
 (seconds to a minute), against the whole test set: the top-3 captions / pictures / sounds / passages with their cosine
-score, the zero-shot class of the ESC-50 clips, the top-5 CIFAR-10 neighbours. Without a model the page says
+score, the zero-shot class of the ESC-50 clips and of the GTZAN songs, the top-5 CIFAR-10 neighbours. Without a model the page says
 "model results appear here after training"; nothing is ever made up.
 
 Full-size pictures and the audio come from the Hugging Face cache that prepare_data.py filled (no download; without
@@ -46,6 +47,8 @@ FLICKR = [0, 1, 2, 3, 4, 5]  # the first six test pictures, not picked by hand
 CLOTHO = [4, 2, 26, 32]  # rain, insects and a bird, bees, waves: four different scenes
 ESC50 = ["dog", "rain", "rooster", "church_bells"]  # the first clip of each
 CIFAR = ["cat", "ship", "airplane"]  # the first test picture of each
+GTZAN = ["classical", "jazz", "reggae", "metal"]  # the first clip of each
+N_MUSICCAPS = 4  # a fixed random draw of the held-out clips
 CLIP_SECONDS = 6
 SR = 16000
 THUMB = 192
@@ -290,6 +293,89 @@ def esc50(data, model, device):
     return {"items": items, "n_classes": 50}
 
 
+def musiccaps_audio(ids):
+    """MusicCaps clips (audio bytes) by id ("<YouTube id>"), from the cached CLAPv2/MusicCaps parquet files."""
+    import pyarrow.parquet as pq
+    want, found = {f"{i}.wav": i for i in ids}, {}
+    for f in hub_file("CLAPv2/MusicCaps", "*.parquet"):
+        names = pq.read_table(f, columns=["index"]).column("index").to_pylist()
+        hit = [j for j, n in enumerate(names) if n in want]
+        if hit:
+            pf = pq.ParquetFile(f)
+            rows, start = {}, 0
+            for g in range(pf.num_row_groups):  # only the row groups that hold a wanted clip
+                n = pf.metadata.row_group(g).num_rows
+                local = [j - start for j in hit if start <= j < start + n]
+                if local:
+                    t = pf.read_row_group(g, columns=["index", "audio"])
+                    for j in local:
+                        r = t.slice(j, 1).to_pylist()[0]
+                        rows[want[r["index"]]] = r["audio"]["bytes"]
+                start += n
+            found.update(rows)
+        if len(found) == len(want):
+            break
+    return found
+
+
+def gtzan_audio(names):
+    """GTZAN clips by file name, streamed from the cached genres.tar.gz (never extracted)."""
+    import tarfile
+    paths = hub_file("marsyas/gtzan", "data/genres.tar.gz")
+    want, found = set(names), {}
+    if not paths:
+        return found
+    with tarfile.open(paths[0], mode="r|gz") as tar:
+        for m in tar:
+            if m.isfile() and os.path.basename(m.name) in want:
+                found[os.path.basename(m.name)] = tar.extractfile(m).read()
+                if len(found) == len(want):
+                    break
+    return found
+
+
+def music(data, model, device):
+    """MusicCaps held-out: clips with their expert caption (+ the model's top-3 captions); GTZAN: zero-shot genre."""
+    d = os.path.join(data, "audio")
+    if not os.path.exists(os.path.join(d, "musiccaps_test.jsonl")):
+        return None
+    rows = load_jsonl(os.path.join(d, "musiccaps_test.jsonl"))
+    picks = sorted(random.Random(0).sample(range(len(rows)), N_MUSICCAPS))
+    raw = musiccaps_audio([rows[i]["id"] for i in picks])
+    items = [{"audio": write_clip(*read_audio(raw[rows[i]["id"]]), f"musiccaps_{i}") if rows[i]["id"] in raw else None,
+              "full_seconds": rows[i]["seconds"], "captions": rows[i]["captions"]} for i in picks]
+    genres = []
+    if os.path.exists(os.path.join(d, "gtzan.jsonl")):
+        grows = load_jsonl(os.path.join(d, "gtzan.jsonl"))
+        gpicks = [next(i for i, r in enumerate(grows) if r["category"] == g) for g in GTZAN if any(r["category"] == g for r in grows)]
+        graw = gtzan_audio([grows[i]["id"] for i in gpicks])
+        genres = [{"audio": write_clip(*read_audio(graw[grows[i]["id"]]), f"gtzan_{grows[i]['category'].replace(' ', '_')}")
+                   if grows[i]["id"] in graw else None, "label": grows[i]["category"]} for i in gpicks]
+    if model:
+        from tiny_embedder.api import encode_mels
+        from tiny_embedder.data import prompt_texts
+        m, tok, _ = model
+        mels = np.load(os.path.join(d, "musiccaps_test_mel.npy"), mmap_mode="r")
+        A = encode_mels(m, [np.asarray(mels[r["offset"]:r["offset"] + r["frames"]], np.float32) for r in rows], device)
+        caps = [(c, i) for i, r in enumerate(rows) for c in r["captions"]]
+        T = texts_vec(m, tok, [c for c, _ in caps], device)
+        for it, i in zip(items, picks):
+            it["top"] = [{"text": caps[j][0], "score": s, "match": caps[j][1] == i} for j, s in top(T @ A[i], 3)]
+        if genres:
+            gmels = np.load(os.path.join(d, "gtzan_mel.npy"), mmap_mode="r")
+            names = sorted({r["label"]: r["category"] for r in grows}.items())
+            P = prompt_texts([n for _, n in names], "music")
+            G = texts_vec(m, tok, [p for ps in P for p in ps], device).reshape(len(P), len(P[0]), -1).mean(1)
+            G /= np.linalg.norm(G, axis=1, keepdims=True)
+            V = encode_mels(m, [np.asarray(gmels[grows[i]["offset"]:grows[i]["offset"] + grows[i]["frames"]], np.float32)
+                                for i in gpicks], device)
+            for it, v in zip(genres, V):
+                it["top"] = [{"text": names[j][1], "score": s, "match": names[j][1] == it["label"]} for j, s in top(G @ v, 3)]
+        print(f"  music: top-3 of {len(caps)} MusicCaps captions, GTZAN zero-shot of {len(genres)} clips")
+    return {"items": items, "genres": genres, "n_clips": len(rows), "n_captions": sum(len(r["captions"]) for r in rows),
+            "n_genres": 10}
+
+
 def text(data, model, device, k_chars=420):
     """SQuAD dev and MS MARCO dev: a query and its right passage; with a model, the top-3 of the whole corpus."""
     out = []
@@ -346,6 +432,7 @@ def main(argv=None):
     out["image_image"] = image_image(args.data_dir, loaded.get("image"), args.device)
     out["audio"] = audio_text(args.data_dir, loaded.get("audio"), args.device)
     out["esc50"] = esc50(args.data_dir, loaded.get("audio"), args.device)
+    out["music"] = music(args.data_dir, loaded.get("audio"), args.device)
     out["text"] = text(args.data_dir, loaded.get("text"), args.device)
 
     path = os.path.join(args.docs, "assets", "examples.json")

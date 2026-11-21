@@ -80,7 +80,11 @@ class TrainConfig:
     batch_size: int = 128  # pairs per step (+ one hard negative each for text)
     grad_accum_steps: int = 1
     hard_negatives: bool = True  # text: add one hard negative passage per query
-    squad_frac: float = 0.3  # text: share of SQuAD pairs in a batch (the rest is MS MARCO)
+    # share of each training source in a batch (tiny_embedder.data.MixtureSampler): a source missing on disk is
+    # dropped and the others renormalised; the test sets (data.HELD_OUT) can never be part of a mixture
+    text_mix: str = "msmarco:0.4,nq:0.2,gooaq:0.2,squad:0.2"
+    image_mix: str = "coco:0.35,flickr30k:0.25,tinyimagenet:0.25,cifar100:0.15"
+    audio_mix: str = "audiocaps:0.35,clotho:0.15,macs:0.075,wavtext5k:0.075,musiccaps:0.2,songdescriber:0.05,fma:0.1"
     query_max_len: int = 48  # text: queries are short
 
     # optimizer

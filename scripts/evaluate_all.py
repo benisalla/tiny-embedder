@@ -9,14 +9,20 @@ file are kept, so one modality can be measured at a time.
     text   SQuAD dev (question -> paragraph, 2,067 paragraphs), MS MARCO dev subset (2,000 queries, ~16k passages),
            SciFact (out of domain): Recall@1/5/10/100, MRR@10, nDCG@10
            BM25 | tiny-bert mean-pooled, no contrastive training | text_scratch (no pre-training) | text
-    image  Flickr30k test (1,000 images, 5,000 captions): text->image and image->text Recall@1/5/10
+    image  Flickr30k test (1,000 images, 5,000 captions) and COCO Karpathy test (5,000 images, 25,000 captions):
+           text->image and image->text Recall@1/5/10
            chance | untrained (random weights) | image_scratch (text tower not pre-trained) | image
+           CIFAR-100 test (10,000 images, 100 classes) and Tiny-ImageNet validation (10,000 images, 200 classes):
+           zero-shot classification from text prompts (the mean vector of the 8 PROMPTS["image"]), top-1 / top-5
            CIFAR-10 (2,000 images, 10 classes, never trained on): image->image class retrieval mAP and P@10:
            colour histogram + cosine | untrained | image_scratch | image
-    audio  Clotho test (1,045 clips): text->audio and audio->text Recall@1/5/10
-           chance | untrained | audio_scratch | audio
+    audio  Clotho test (1,045 clips), AudioCaps test and MusicCaps held-out 15%: text->audio and audio->text
+           Recall@1/5/10:  chance | untrained | audio_scratch | audio
            ESC-50 (2,000 clips, 50 classes, never trained on): zero-shot accuracy from "the sound of <class>",
            audio->audio class retrieval mAP and P@10: log-mel statistics + cosine | untrained | audio_scratch | audio
+           GTZAN (1,000 clips, 10 genres, never trained on): zero-shot genre (PROMPTS["music"]), music->music mAP, P@10
+
+    --limit N  caps every image / audio test set to its first N items (a quick check, not the benchmark)
 """
 import argparse
 import json
@@ -32,7 +38,7 @@ from tiny_embedder.api import encode_mels, encode_pixels, encode_texts
 from tiny_embedder.bm25 import BM25
 from tiny_embedder.checkpoint import load_checkpoint
 from tiny_embedder.config import BERT_CKPT
-from tiny_embedder.data import AudioCaptions, ImageCaptions, load_jsonl
+from tiny_embedder.data import AudioCaptions, ImageCaptions, load_jsonl, prompt_texts
 from tiny_embedder.metrics import chance_metrics, ranking_metrics, retrieval_metrics
 from tiny_embedder.model import build_model
 from tiny_embedder.runtime import resolve_device
@@ -163,13 +169,84 @@ def fmt(m):
     return " ".join(f"{k} {v:.3f}" for k, v in m.items() if "R@" in k)
 
 
+def limited(rows, args):
+    return rows[:args.limit] if args.limit else rows
+
+
+def models_for(args, names, device):
+    """(name, label, model, tokenizer) of every checkpoint found, + the untrained architecture of the first one."""
+    found = [(n, l) for n, l in names.items() if os.path.exists(os.path.join(args.ckpt_dir, f"{n}.pt"))]
+    for name, label in found:
+        m, tok, _ = load_checkpoint(os.path.join(args.ckpt_dir, f"{name}.pt"), device)
+        yield name, label, m, tok
+    if found:
+        m, tok, _ = untrained(os.path.join(args.ckpt_dir, f"{found[0][0]}.pt"), device)
+        yield "untrained", "untrained (random weights)", m, tok
+
+
+def caption_set(args, device, d, stem, names, Data, measure, label):
+    """A held-out captioned test set (<stem>.jsonl + its media) -> text <-> media Recall@k of every model."""
+    if not os.path.exists(os.path.join(d, f"{stem}.jsonl")):
+        return None
+    rows = limited(load_jsonl(os.path.join(d, f"{stem}.jsonl")), args)
+    media = np.load(os.path.join(d, f"{stem}.npy" if Data is ImageCaptions else f"{stem}_mel.npy"), mmap_mode="r")
+    print(label)
+    size = (lambda m: m.config.image_size) if Data is ImageCaptions else (lambda m: m.config.clip_frames)
+    make = lambda m, tok: Data(media, rows, tok, size(m), None, m.config.text_max_len)  # noqa: E731
+    return cross_modal(args, device, Data.__name__, names, make, measure, len(rows))
+
+
+def zero_shot(V, T_prompts, labels, ks=(1, 5)):
+    """V (n, d) media vectors, T_prompts (C, P, d) prompt vectors per class (averaged, renormalised) -> top-k accuracy."""
+    T = T_prompts.mean(1)
+    T /= np.linalg.norm(T, axis=1, keepdims=True)
+    order = np.argsort(-(V @ T.T), axis=1)
+    return {f"top{k}": float((order[:, :k] == labels[:, None]).any(1).mean()) for k in ks}
+
+
+def encode_prompts(m, tok, names, kind, device):
+    P = prompt_texts(names, kind)
+    T = encode_texts(m, tok, [p for ps in P for p in ps], device, m.config.text_max_len)
+    return T.reshape(len(P), len(P[0]), -1)
+
+
+def class_names(rows):
+    classes = {r["label"]: r["category"].replace("_", " ") for r in rows}
+    return [classes[k] for k in sorted(classes)]
+
+
+def eval_image_classes(args, device, d, stem):
+    """Zero-shot classification of a held-out class set (CIFAR-100 test, Tiny-ImageNet val): top-1 / top-5."""
+    if not os.path.exists(os.path.join(d, f"{stem}.jsonl")):
+        return None
+    rows = limited(load_jsonl(os.path.join(d, f"{stem}.jsonl")), args)
+    images = np.load(os.path.join(d, f"{stem}.npy"), mmap_mode="r")
+    labels = np.array([r["label"] for r in rows])
+    names = class_names(load_jsonl(os.path.join(d, f"{stem}.jsonl")))
+    print(f"{stem}: zero-shot, {len(rows)} images, {len(names)} classes")
+    res = {"n_images": len(rows), "n_classes": len(names), "models": {
+        "chance": {"label": "chance", "top1": 1 / len(names), "top5": min(5, len(names)) / len(names)}}}
+    for name, label, m, tok in models_for(args, IMAGE_MODELS, device):
+        size = m.config.image_size
+        top = (images.shape[1] - size) // 2
+        V = encode_pixels(m, np.ascontiguousarray(images[:len(rows), top:top + size, top:top + size]), device)
+        res["models"][name] = {"label": label, **zero_shot(V, encode_prompts(m, tok, names, "image", device), labels)}
+    for name, m in res["models"].items():
+        print(f"  {name:14s} top1 {m['top1']:.3f} top5 {m['top5']:.3f}", flush=True)
+    return res
+
+
 def eval_image(args, device):
     d = os.path.join(args.data_dir, "image")
-    images = np.load(os.path.join(d, "test.npy"), mmap_mode="r")
-    rows = load_jsonl(os.path.join(d, "test.jsonl"))
-    print("Flickr30k test")
-    make = lambda m, tok: ImageCaptions(images, rows, tok, m.config.image_size, None, m.config.text_max_len)  # noqa: E731
-    out = {"flickr30k_test": cross_modal(args, device, "image", IMAGE_MODELS, make, image_text_eval, len(rows))}
+    out = {}
+    for key, stem, label in (("flickr30k_test", "test", "Flickr30k test"), ("coco_test", "coco_test", "COCO test (Karpathy 5k)")):
+        r = caption_set(args, device, d, stem, IMAGE_MODELS, ImageCaptions, image_text_eval, label)
+        if r is not None:
+            out[key] = r
+    for key, stem in (("cifar100", "cifar100_test"), ("tinyimagenet", "tinyimagenet_val")):
+        r = eval_image_classes(args, device, d, stem)
+        if r is not None:
+            out[key] = r
     if os.path.exists(os.path.join(d, "cifar10.npy")):
         out["cifar10"] = eval_image_search(args, device, d)
     return out
@@ -189,21 +266,15 @@ def eval_image_search(args, device, d):
     print("CIFAR-10 (image -> image)")
     images = np.load(os.path.join(d, "cifar10.npy"))  # (n, 108, 108, 3) uint8
     labels = np.array([r["label"] for r in load_jsonl(os.path.join(d, "cifar10.jsonl"))])
+    if args.limit:
+        images, labels = images[:args.limit], labels[:args.limit]
     n_same = (labels == labels[0]).sum() - 1
     res = {"n_images": len(labels), "n_classes": int(len(set(labels))), "models": {}}
     res["models"]["chance"] = {"label": "chance", "mAP": n_same / (len(labels) - 1), "P@10": n_same / (len(labels) - 1)}
     H = colour_histogram(images)
     mAP, p10 = average_precision(H @ H.T, labels)
     res["models"]["colour_hist"] = {"label": "colour histogram + cosine", "mAP": mAP, "P@10": p10}
-
-    candidates = [(n, l) for n, l in IMAGE_MODELS.items() if os.path.exists(os.path.join(args.ckpt_dir, f"{n}.pt"))]
-    if candidates:
-        candidates.append(("untrained", "untrained (random weights)"))
-    for name, label in candidates:
-        if name == "untrained":
-            m, _, _ = untrained(os.path.join(args.ckpt_dir, f"{candidates[0][0]}.pt"), device)
-        else:
-            m, _, _ = load_checkpoint(os.path.join(args.ckpt_dir, f"{name}.pt"), device)
+    for name, label, m, _ in models_for(args, IMAGE_MODELS, device):
         size = m.config.image_size
         top = (images.shape[1] - size) // 2  # the center crop the model was tested on
         V = encode_pixels(m, np.ascontiguousarray(images[:, top:top + size, top:top + size]), device)
@@ -227,23 +298,20 @@ def average_precision(sims, labels):
     return float(ap.mean()), float(rel[:, :10].mean())
 
 
-def eval_audio(args, device):
-    d = os.path.join(args.data_dir, "audio")
-    out = {}
-    mels = np.load(os.path.join(d, "test_mel.npy"), mmap_mode="r")
-    rows = load_jsonl(os.path.join(d, "test.jsonl"))
-    print("Clotho test")
-    make = lambda m, tok: AudioCaptions(mels, rows, tok, m.config.clip_frames, None, m.config.text_max_len)  # noqa: E731
-    out["clotho_test"] = cross_modal(args, device, "audio", AUDIO_MODELS, make, audio_text_eval, len(rows))
-
-    print("ESC-50 (zero-shot)")
-    emels = np.load(os.path.join(d, "esc50_mel.npy"), mmap_mode="r")
-    erows = load_jsonl(os.path.join(d, "esc50.jsonl"))
-    labels = np.array([r["label"] for r in erows])
-    classes = {r["label"]: r["category"].replace("_", " ") for r in erows}
-    names = [classes[k] for k in sorted(classes)]
-    clips = [np.asarray(emels[r["offset"]:r["offset"] + r["frames"]], dtype=np.float32) for r in erows]
-    res = {"n_clips": len(erows), "n_classes": len(names), "models": {}}
+def eval_audio_classes(args, device, d, stem, prompt):
+    """
+    A held-out class set of clips (ESC-50 sounds, GTZAN genres): zero-shot accuracy (the class whose prompt is
+    closest; prompt = a template, or "music" for the mean of PROMPTS["music"]) and clip -> clip mAP / P@10.
+    """
+    if not os.path.exists(os.path.join(d, f"{stem}.jsonl")):
+        return None
+    mels = np.load(os.path.join(d, f"{stem}_mel.npy"), mmap_mode="r")
+    all_rows = load_jsonl(os.path.join(d, f"{stem}.jsonl"))
+    rows = limited(all_rows, args)
+    labels = np.array([r["label"] for r in rows])
+    names = class_names(all_rows)
+    clips = [np.asarray(mels[r["offset"]:r["offset"] + r["frames"]], dtype=np.float32) for r in rows]
+    res = {"n_clips": len(rows), "n_classes": len(names), "models": {}}
 
     # log-mel statistics: mean and std of every mel band over time, z-scored over the dataset, cosine
     stats = np.stack([np.concatenate([c.mean(0), c.std(0)]) for c in clips])
@@ -251,24 +319,39 @@ def eval_audio(args, device):
     stats /= np.linalg.norm(stats, axis=1, keepdims=True)
     mAP, p10 = average_precision(stats @ stats.T, labels)
     res["models"]["mel_stats"] = {"label": "log-mel statistics + cosine", "mAP": mAP, "P@10": p10}
-    res["models"]["chance"] = {"label": "chance", "zero_shot_acc": 1 / len(names), "mAP": 39 / 1999, "P@10": 39 / 1999}
+    same = float(np.mean([(labels == y).sum() - 1 for y in labels]) / max(1, len(labels) - 1))
+    res["models"]["chance"] = {"label": "chance", "zero_shot_acc": 1 / len(names), "mAP": same, "P@10": same}
 
-    candidates = [(n, l) for n, l in AUDIO_MODELS.items() if os.path.exists(os.path.join(args.ckpt_dir, f"{n}.pt"))]
-    if candidates:
-        candidates.append(("untrained", "untrained (random weights)"))
-    for name, label in candidates:
-        if name == "untrained":
-            m, tok, _ = untrained(os.path.join(args.ckpt_dir, f"{candidates[0][0]}.pt"), device)
-        else:
-            m, tok, _ = load_checkpoint(os.path.join(args.ckpt_dir, f"{name}.pt"), device)
+    for name, label, m, tok in models_for(args, AUDIO_MODELS, device):
         A = encode_mels(m, clips, device)
-        T = encode_texts(m, tok, [f"the sound of {c}" for c in names], device, m.config.text_max_len)
-        acc = float(((A @ T.T).argmax(1) == labels).mean())
+        if prompt == "music":
+            acc = zero_shot(A, encode_prompts(m, tok, names, "music", device), labels, ks=(1,))["top1"]
+        else:
+            T = encode_texts(m, tok, [prompt.format(c) for c in names], device, m.config.text_max_len)
+            acc = float(((A @ T.T).argmax(1) == labels).mean())
         mAP, p10 = average_precision(A @ A.T, labels)
         res["models"][name] = {"label": label, "zero_shot_acc": acc, "mAP": mAP, "P@10": p10}
     for name, m in res["models"].items():
         print(f"  {name:14s} " + " ".join(f"{k} {v:.3f}" for k, v in m.items() if k != "label"), flush=True)
-    out["esc50"] = res
+    return res
+
+
+def eval_audio(args, device):
+    d = os.path.join(args.data_dir, "audio")
+    out = {}
+    for key, stem, label in (("clotho_test", "test", "Clotho test"), ("audiocaps_test", "audiocaps_test", "AudioCaps test"),
+                             ("musiccaps_test", "musiccaps_test", "MusicCaps held-out 15% (music)")):
+        r = caption_set(args, device, d, stem, AUDIO_MODELS, AudioCaptions, audio_text_eval, label)
+        if r is not None:
+            out[key] = r
+    print("ESC-50 (zero-shot)")
+    r = eval_audio_classes(args, device, d, "esc50", "the sound of {}")
+    if r is not None:
+        out["esc50"] = r
+    print("GTZAN (zero-shot genre, music -> music)")
+    r = eval_audio_classes(args, device, d, "gtzan", "music")
+    if r is not None:
+        out["gtzan"] = r
     return out
 
 
@@ -280,6 +363,7 @@ def main(argv=None):
     parser.add_argument("--only", default="text,image,audio")
     parser.add_argument("--minilm", action="store_true", help="also all-MiniLM-L6-v2 (needs sentence-transformers)")
     parser.add_argument("--device", default="auto")
+    parser.add_argument("--limit", type=int, default=0, help="at most this many items per image / audio test set")
     parser.add_argument("--out", default="docs/assets/results.json")
     args = parser.parse_args(argv)
     device = resolve_device(args.device)

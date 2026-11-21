@@ -159,9 +159,9 @@
       into a 256-number vector, so similar things end up close together. Every text tower starts from
       <a href="https://github.com/benisalla/tiny-bert">tiny-bert</a>.</p>
     <div class="cards" id="cards">
-      <div class="card"><div class="name">Text</div><p>Queries and passages in one space. Bi-encoder for MS MARCO and SQuAD with in-batch and hard negatives.</p><div class="stat" data-stat="text"></div></div>
-      <div class="card"><div class="name">Image</div><p>Images and captions in one space (CLIP-style). A tiny ViT next to tiny-bert, for Flickr30k.</p><div class="stat" data-stat="image"></div></div>
-      <div class="card"><div class="name">Audio</div><p>Sounds and captions in one space (CLAP-style). A tiny transformer on log-mel patches, for Clotho.</p><div class="stat" data-stat="audio"></div></div>
+      <div class="card"><div class="name">Text</div><p>Queries and passages in one space. Bi-encoder for search questions, Wikipedia and web passages (MS MARCO, NQ, GooAQ, SQuAD), with in-batch and BM25 hard negatives.</p><div class="stat" data-stat="text"></div></div>
+      <div class="card"><div class="name">Image</div><p>Images and captions in one space (CLIP-style). A tiny ViT next to tiny-bert: photos of people, places, animals, plants and objects (COCO, Flickr30k, Tiny-ImageNet, CIFAR-100).</p><div class="stat" data-stat="image"></div></div>
+      <div class="card"><div class="name">Audio</div><p>Sounds and captions in one space (CLAP-style). A tiny transformer on log-mel patches: everyday sounds and music (AudioCaps, Clotho, MusicCaps, Song Describer, FMA, ...).</p><div class="stat" data-stat="audio"></div></div>
     </div>
   </section>
 <section class="arch-figure" id="diagram" aria-label="tiny-embedder architecture">
@@ -256,11 +256,14 @@
 
   <section id="data">
     <h2>Training data</h2>
-    <div class="table-wrap"><table>
-      <tr><th>Model</th><th>Train on</th><th>Size</th><th>Tested on (never trained on)</th></tr>
-      <tr><td>Text</td><td>MS MARCO triplets with a BM25 hard negative (<code>sentence-transformers/msmarco-bm25</code>) + SQuAD v1.1 questions → paragraph, another paragraph of the same article as hard negative</td><td>500k + 86k triplets</td><td>SQuAD dev (2,067 paragraphs), MS MARCO v1.1 dev subset (2,000 queries, 16k passages), SciFact (out of domain)</td></tr>
-      <tr><td>Image</td><td>Flickr30k, Karpathy split, images at 96 px</td><td>29k images, 145k captions</td><td>Flickr30k test: 1,000 images, 5,000 captions; CIFAR-10: 2,000 images, 10 classes (image → image)</td></tr>
-      <tr><td>Audio</td><td>Clotho v2 development split (<code>CLAPv2/Clotho</code>), 16 kHz log-mel</td><td>3,839 clips, 19,021 captions</td><td>Clotho test (1,045 clips); ESC-50 (2,000 clips, 50 classes): zero-shot and sound → sound</td></tr>
+    <p class="muted">Every source, with the counts measured on the prepared files (<code>scripts/prepare_data.py --summary</code>).
+      Each training batch mixes the sources by fixed weights (<code>--text_mix</code>, <code>--image_mix</code>, <code>--audio_mix</code>):
+      text MS MARCO 40%, NQ 20%, GooAQ 20%, SQuAD 20%; images COCO 35%, Flickr30k 25%, Tiny-ImageNet 25%, CIFAR-100 15%;
+      audio AudioCaps 35%, Clotho 15%, MACS + WavText5K 15%, MusicCaps 20%, Song Describer 5%, FMA genres 10%.
+      Class sets get a caption from a prompt (“a photo of a {}.”, “a {} song.”, 8 templates, one drawn per step).
+      The test column is never trained on; a text row whose query or passage is in a test set is removed.</p>
+    <div class="table-wrap"><table id="data-table">
+      <tr><th>Modality</th><th>Source</th><th>Train</th><th>Validation</th><th>Test (never trained on)</th></tr>
     </table></div>
   </section>
 
@@ -291,8 +294,8 @@
     </div>
     <div class="plots">
       <img class="plot" onerror="this.remove()" src="assets/plots/text.png" alt="Text retrieval: Recall and nDCG on SQuAD dev, MS MARCO dev and SciFact for every model and baseline">
-      <img class="plot" onerror="this.remove()" src="assets/plots/image.png" alt="Flickr30k test recall, text to image and image to text">
-      <img class="plot" onerror="this.remove()" src="assets/plots/audio.png" alt="Clotho test recall and ESC-50 zero-shot results">
+      <img class="plot" onerror="this.remove()" src="assets/plots/image.png" alt="Flickr30k and COCO test recall both ways, CIFAR-100 and Tiny-ImageNet zero-shot, CIFAR-10 image to image">
+      <img class="plot" onerror="this.remove()" src="assets/plots/audio.png" alt="Clotho, AudioCaps and MusicCaps test recall both ways, ESC-50 and GTZAN zero-shot and same-class search">
       <img class="plot" onerror="this.remove()" src="assets/plots/training.png" alt="Training loss and validation score, with and without tiny-bert pre-training">
     </div>
   </section>
@@ -327,15 +330,25 @@ ae.encode_audio(["rain.wav"]) @ ae.encode_texts(["rain on a roof"]).T</pre>
       <a href="https://github.com/benisalla/tiny-rag">tiny-rag</a></p>
   </section>
 
-  <footer>tiny-embedder · a learning project · data: MS MARCO, SQuAD (CC BY-SA 4.0), SciFact (CC BY-NC 2.0), Flickr30k, Clotho (Tampere University licence), ESC-50 (CC BY-NC 3.0)</footer>
+  <footer>tiny-embedder · a learning project · data: MS MARCO, SQuAD (CC BY-SA 4.0), Natural Questions (CC BY-SA 3.0), GooAQ (Apache 2.0), SciFact (CC BY-NC 2.0), Flickr30k, COCO (CC BY 4.0), Tiny-ImageNet, CIFAR-10/100, Clotho (Tampere University licence), AudioCaps, MACS, WavText5K, MusicCaps (CC BY-SA 4.0), Song Describer (CC BY-SA 4.0), FMA, GTZAN, ESC-50 (CC BY-NC 3.0); research use</footer>
 </main>
 
 <script id="results-data" type="application/json">{}</script>
+<script id="data-sources" type="application/json">[]</script>
 <script>
 const $ = (id) => document.getElementById(id);
 const R = JSON.parse($("results-data").textContent || "{}");
 const pct = (v) => v == null ? "–" : (100 * v).toFixed(1);
 const OURS = new Set(["text", "image", "audio"]);
+
+// the data table: rows from data/sources.json (scripts/plot_metrics.py puts it in #data-sources)
+(() => {
+  const D = JSON.parse($("data-sources").textContent || "[]");
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const cell = (xs) => xs && xs.length ? xs.map(esc).join("<br>") : "–";
+  $("data-table").insertAdjacentHTML("beforeend", D.map((r) =>
+    `<tr><td>${esc(r.modality)}</td><td>${esc(r.source).replace(/`([^`]+)`/g, "<code>$1</code>")}</td><td>${cell(r.train)}</td><td>${cell(r.val)}</td><td>${cell(r.test)}</td></tr>`).join(""));
+})();
 
 // theme toggle: follows the system until clicked
 (() => {
@@ -381,17 +394,27 @@ const rowsOf = (models, order) => order.filter((k) => models[k]).map((k) => ({ k
       rowsOf(T[s].models, ["text", "text_scratch", "tiny_bert_raw", "bm25", "minilm"]),
       `${T[s].n_queries.toLocaleString()} queries, ${T[s].n_docs.toLocaleString()} documents · numbers in %`);
   const cm = ["text->R@1", "text->R@5", "text->R@10", "->text R@1", "->text R@5", "->text R@10"];
-  const I = (R.image || {}).flickr30k_test;
-  if (I) h += table("Flickr30k test: text → image and image → text", cm, rowsOf(I.models, ["image", "image_scratch", "untrained", "chance"]),
-    `${I.n_items} images, ${I.n_captions} captions · numbers in %`);
-  const C = (R.image || {}).cifar10;
+  const IM = R.image || {}, A = R.audio || {};
+  const I = IM.flickr30k_test;
+  const cross = (X, title, order, what) => X ? table(title, cm, rowsOf(X.models, order),
+    `${X.n_items.toLocaleString()} ${what}, ${X.n_captions.toLocaleString()} captions, never trained on · numbers in %`) : "";
+  const io = ["image", "image_scratch", "untrained", "chance"], ao = ["audio", "audio_scratch", "untrained", "chance"];
+  h += cross(I, "Flickr30k test: text → image and image → text", io, "images");
+  h += cross(IM.coco_test, "COCO test (Karpathy 5k): text → image and image → text", io, "images");
+  for (const [k, title] of [["cifar100", "CIFAR-100 test: zero-shot classification"], ["tinyimagenet", "Tiny-ImageNet validation: zero-shot classification"]])
+    if (IM[k]) h += table(title, ["top1", "top5"], rowsOf(IM[k].models, io),
+      `${IM[k].n_images.toLocaleString()} held-out images, ${IM[k].n_classes} classes, the mean of 8 prompts per class · numbers in %`);
+  const C = IM.cifar10;
   if (C) h += table("CIFAR-10: image → image search (same class)", ["mAP", "P@10"],
     rowsOf(C.models, ["image", "image_scratch", "colour_hist", "untrained", "chance"]), `${C.n_images} images, never trained on · numbers in %`);
-  const A = R.audio || {};
-  if (A.clotho_test) h += table("Clotho test: text → audio and audio → text", cm, rowsOf(A.clotho_test.models, ["audio", "audio_scratch", "untrained", "chance"]),
-    `${A.clotho_test.n_items} clips, ${A.clotho_test.n_captions} captions · numbers in %`);
+  h += cross(A.clotho_test, "Clotho test: text → audio and audio → text", ao, "clips");
+  h += cross(A.audiocaps_test, "AudioCaps test: text → audio and audio → text", ao, "clips");
+  h += cross(A.musiccaps_test, "MusicCaps held-out 15%: text → music and music → text", ao, "clips");
   if (A.esc50) h += table("ESC-50: zero-shot classification and sound → sound search (same class)", ["zero_shot_acc", "mAP", "P@10"],
     rowsOf(A.esc50.models, ["audio", "audio_scratch", "mel_stats", "untrained", "chance"]), "never trained on · numbers in %");
+  if (A.gtzan) h += table("GTZAN: zero-shot music genre and music → music search (same genre)", ["zero_shot_acc", "mAP", "P@10"],
+    rowsOf(A.gtzan.models, ["audio", "audio_scratch", "mel_stats", "untrained", "chance"]),
+    `${A.gtzan.n_clips.toLocaleString()} clips, ${A.gtzan.n_classes} genres, never trained on · numbers in %`);
   if (h) { $("tables").innerHTML = h; $("results-note").innerHTML = 'Every number below was measured by <code>scripts/evaluate_all.py</code> on data never used for training.'; }
   const stat = { text: T.squad_dev && `SQuAD dev R@10 ${pct(T.squad_dev.models.text?.["R@10"])}%`,
     image: I && `Flickr30k text→image R@10 ${pct(I.models.image?.["text->R@10"])}%`,
@@ -449,6 +472,18 @@ const rowsOf = (models, order) => order.filter((k) => models[k]).map((k) => ({ k
       h += `<h4 class="ex-sub">${icon("audio")}ESC-50 · zero-shot classification (never trained on)</h4><p class="muted" style="margin:-4px 0 12px;font-size:.9rem">The first clip of four of the ${ES.n_classes} classes. The model picks the class whose text “the sound of …” is closest.</p>`;
       h += '<div class="ex-grid g4">' + ES.items.map((it) => `<div class="ex-item"><span class="ex-kicker">class</span><p class="ex-text q">${esc(it.label)}</p>${player(it.audio)}
         ${it.top ? ranked("model's top-3 classes", it.top) : pending(`Its top-3 of the ${ES.n_classes} classes.`)}</div>`).join("") + "</div>";
+    }
+    return h;
+  }]);
+  const MU = E.music;
+  if (MU) sets.push(["Music", () => {
+    let h = head(`${n(MU.n_clips)} held-out MusicCaps clips (a seeded 15%, never trained on), ${n(MU.n_captions)} expert captions. Four drawn at random, the first 6 seconds of each. Music → text: the model ranks all ${n(MU.n_captions)} captions.`, "audio", "MusicCaps · music and captions");
+    h += '<div class="ex-grid g2">' + MU.items.map((it) => `<div class="ex-item"><span class="ex-kicker">${it.audio ? it.audio.seconds : ""} s of ${it.full_seconds} s</span>${player(it.audio)}
+      <p class="ex-text">“${esc(it.captions[0])}”</p>${it.top ? ranked("model's top-3 captions", it.top.map((t) => ({ ...t, text: t.text.length > 160 ? t.text.slice(0, 160) + "…" : t.text }))) : pending("Its top-3 of the held-out captions.")}</div>`).join("") + "</div>";
+    if (MU.genres && MU.genres.length) {
+      h += `<h4 class="ex-sub">${icon("audio")}GTZAN · zero-shot music genre (never trained on)</h4><p class="muted" style="margin:-4px 0 12px;font-size:.9rem">The first song of four of the ${MU.n_genres} genres. The model picks the genre whose prompts (“a … song.”, “… music.”, 8 in all) are closest.</p>`;
+      h += '<div class="ex-grid g4">' + MU.genres.map((it) => `<div class="ex-item"><span class="ex-kicker">genre</span><p class="ex-text q">${esc(it.label)}</p>${player(it.audio)}
+        ${it.top ? ranked("model's top-3 genres", it.top) : pending(`Its top-3 of the ${MU.n_genres} genres.`)}</div>`).join("") + "</div>";
     }
     return h;
   }]);

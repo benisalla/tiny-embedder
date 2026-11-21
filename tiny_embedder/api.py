@@ -31,7 +31,7 @@ STORED_IMAGE_SIZE = 108  # prepare_data stores images at 108 px and the model se
 @torch.no_grad()
 def encode_texts(model, tokenizer, texts, device, max_len, batch_size=256, ctx=None, ids=None):
     """Texts (or already tokenized ids, without [CLS]/[SEP]) -> (n, d) float32 numpy, sorted by length to pad less."""
-    ids = ids if ids is not None else tokenizer.encode_many(list(texts))
+    ids = ids if ids is not None else tokenizer.encode_many(list(texts), workers=4)
     seqs = [tokenizer.build_input(x, None, max_len) for x in ids]
     order = np.argsort([len(s) for s in seqs], kind="stable")
     out = np.zeros((len(seqs), model_dim(model)), dtype=np.float32)

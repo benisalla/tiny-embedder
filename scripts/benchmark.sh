@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # The benchmark: each embedder trained alone, with and without tiny-bert pre-training, then everything tested.
 #
-#   bash scripts/benchmark.sh              # ~5 GPU hours; every job waits for the shared ~/personal/gpu_slot.py slot
-#   QUICK=1 bash scripts/benchmark.sh      # CPU only, 20 small steps per run + evaluation, in /tmp: checks it all works
+#   bash scripts/benchmark.sh              # many GPU hours (the estimate is printed first); every job waits for the
+#                                          # shared ~/personal/gpu_slot.py slot
+#   QUICK=1 bash scripts/benchmark.sh      # CPU only, small towers, 20 steps per run, evaluation on the first 300
+#                                          # items of each test set, plots, page, examples, all in /tmp: checks it works
+#   TEXT_STEPS=4000 IMAGE_STEPS=8000 bash scripts/benchmark.sh   # fewer steps
 #
 # The main runs wait for tiny-bert's final checkpoint (pretrain.DONE); each one writes checkpoints/<name>.DONE.
 #
-#   text, text_scratch      bi-encoder on MS MARCO + SQuAD, text tower from tiny-bert / random
-#   image, image_scratch    CLIP on Flickr30k, text tower from tiny-bert / random
-#   audio, audio_scratch    CLAP on Clotho, text tower from tiny-bert / random
+#   text, text_scratch      bi-encoder on MS MARCO + NQ + GooAQ + SQuAD, text tower from tiny-bert / random
+#   image, image_scratch    CLIP on COCO + Flickr30k + Tiny-ImageNet + CIFAR-100, text tower from tiny-bert / random
+#   audio, audio_scratch    CLAP on AudioCaps, Clotho, MACS, WavText5K, MusicCaps, Song Describer, FMA genres
 # then evaluate_all.py tests every checkpoint (+ baselines) and plot_metrics.py draws the charts.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -19,11 +22,14 @@ export PYTHONUNBUFFERED=1
 
 if [ "${QUICK:-0}" = "1" ]; then
     OUT=/tmp/tiny-embedder-quick; CKPT=$OUT/checkpoints; LOGS=$OUT/logs; SITE=$OUT/docs; SLOT=""
-    TEXT_STEPS=20; IMAGE_STEPS=20; AUDIO_STEPS=20; EVAL_EVERY=10; EXTRA="--device cpu --batch_size 16 --eval_iters 2"; EVAL_EXTRA="--device cpu"
+    TEXT_STEPS=20; IMAGE_STEPS=20; AUDIO_STEPS=20; EVAL_EVERY=10
+    EXTRA="--device cpu --batch_size 16 --eval_iters 2 --enc_layer 2 --enc_embd 64 --enc_head 4 --proj_dim 64"
+    EVAL_EXTRA="--device cpu --limit 300"
+    mkdir -p "$SITE"; cp docs/index.html "$SITE/index.html"; cp README.md "$OUT/README.md"  # filled like the real ones
 else
     EXTRA=""; EVAL_EXTRA=""
     CKPT=checkpoints; LOGS=logs; SITE=docs
-    TEXT_STEPS=${TEXT_STEPS:-6000}; IMAGE_STEPS=${IMAGE_STEPS:-10000}; AUDIO_STEPS=${AUDIO_STEPS:-6000}; EVAL_EVERY=500
+    TEXT_STEPS=${TEXT_STEPS:-10000}; IMAGE_STEPS=${IMAGE_STEPS:-20000}; AUDIO_STEPS=${AUDIO_STEPS:-20000}; EVAL_EVERY=500
 fi
 mkdir -p "$CKPT" "$LOGS" "$SITE/assets"
 steps() { echo "--max_iters $1 --lr_decay_iters $1 --eval_interval $EVAL_EVERY --out_dir $CKPT"; }
@@ -35,6 +41,10 @@ run() {  # run <name> <modality> <steps> [flags...]: train unless the checkpoint
         > "$LOGS/$name.log" 2>&1
     touch "$CKPT/$name.DONE"
 }
+
+# estimated time: the median ms / step of the last run of each model (its metrics file), else a rough guess
+stage "estimated time"
+$PY scripts/estimate_time.py --ckpt_dir "$CKPT" --steps "$TEXT_STEPS,$IMAGE_STEPS,$AUDIO_STEPS"
 
 if [ "${QUICK:-0}" != "1" ]; then
     stage "waiting for tiny-bert's final checkpoint (${BERT%.pt}.DONE)"
@@ -60,7 +70,12 @@ run audio_scratch audio $AUDIO_STEPS --bert_init false
 stage "test every model on the same data"
 $SLOT $PY scripts/evaluate_all.py --ckpt_dir "$CKPT" --bert_ckpt "$BERT" --out "$SITE/assets/results.json" ${MINILM:+--minilm} $EVAL_EXTRA \
     > "$LOGS/evaluate_all.log" 2>&1
+$PY scripts/prepare_data.py --summary > "$LOGS/data_summary.log" 2>&1  # real counts of the prepared files
 $PY scripts/plot_metrics.py --ckpt_dir "$CKPT" --results "$SITE/assets/results.json" --out "$SITE/assets/plots" --page "$SITE/index.html" --readme "$SITE/../README.md"
+if [ "${QUICK:-0}" = "1" ]; then
+    stage "website examples from the quick models (CPU, into $SITE)"
+    $PY scripts/export_examples.py --ckpt_dir "$CKPT" --docs "$SITE" > "$LOGS/export_examples.log" 2>&1
+fi
 stage "done"
 
 # publish the finished checkpoints to the family's model store (~/.cache/tiny-models, or $TINY_MODELS),

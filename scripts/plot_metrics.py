@@ -5,9 +5,12 @@ Graphs from the training metrics (checkpoints/*.metrics.jsonl) and the benchmark
 
     training.png   loss and validation score of every run, with vs without tiny-bert pre-training
     text.png       Recall@10 / nDCG@10 on SQuAD dev, MS MARCO dev, SciFact for every model and baseline
-    image.png      Flickr30k test Recall@1/5/10, both directions
-    audio.png      Clotho test Recall@1/5/10, both directions, and ESC-50 zero-shot accuracy / mAP
-and copies results.json into docs/index.html (the page reads it from there, no server needed).
+    image.png      Flickr30k / COCO test Recall@1/5/10 both directions, CIFAR-100 / Tiny-ImageNet zero-shot, CIFAR-10
+    audio.png      Clotho / AudioCaps / MusicCaps test Recall@1/5/10 both directions, ESC-50 and GTZAN zero-shot + mAP
+and copies results.json into docs/index.html (the page reads it from there, no server needed), the README tables
+between <!-- RESULTS --> marks, and the data table (data/sources.json, real counts) between <!-- DATA --> marks.
+
+    python scripts/plot_metrics.py --data_only      # only the data tables (README + page) from data/sources.json
 """
 import argparse
 import json
@@ -93,24 +96,44 @@ def plot_results(results, out):
         fig.savefig(os.path.join(out, "text.png"), dpi=150), plt.close(fig)
         print(f"-> {os.path.join(out, 'text.png')}")
     order = ["image", "image_scratch", "audio", "audio_scratch", "untrained", "chance"]
-    for part, key in (("image", "flickr30k_test"), ("audio", "clotho_test")):
-        if part not in results or key not in results[part]:
+    panels = {
+        "image": [("flickr30k_test", "Flickr30k test", "x"), ("coco_test", "COCO test", "x"),
+                  ("cifar100", "CIFAR-100: zero-shot", ["top1", "top5"]),
+                  ("tinyimagenet", "Tiny-ImageNet val: zero-shot", ["top1", "top5"]),
+                  ("cifar10", "CIFAR-10: image -> image", ["mAP", "P@10"])],
+        "audio": [("clotho_test", "Clotho test", "x"), ("audiocaps_test", "AudioCaps test", "x"),
+                  ("musiccaps_test", "MusicCaps held-out", "x"),
+                  ("esc50", "ESC-50: zero-shot, sound -> sound", ["zero_shot_acc", "mAP", "P@10"]),
+                  ("gtzan", "GTZAN: zero-shot genre, music -> music", ["zero_shot_acc", "mAP", "P@10"])],
+    }
+    for part, sets in panels.items():
+        R = results.get(part, {})
+        axes_spec = []
+        for key, title, keys in sets:
+            if key not in R or not R[key].get("models"):
+                continue
+            if keys == "x":
+                axes_spec.append((R[key]["models"], ["text->R@1", "text->R@5", "text->R@10"], f"{title}: text -> {part}"))
+                axes_spec.append((R[key]["models"], ["->text R@1", "->text R@5", "->text R@10"], f"{title}: {part} -> text"))
+            else:
+                axes_spec.append((R[key]["models"], keys, title))
+        if not axes_spec:
             continue
-        models = results[part][key]["models"]
-        extra_key = {"image": "cifar10", "audio": "esc50"}[part]
-        extra = extra_key in results[part]
-        fig, axes = plt.subplots(1, 3 if extra else 2, figsize=(15 if extra else 10, 4.2))
-        bars(axes[0], models, ["text->R@1", "text->R@5", "text->R@10"], f"{key}: text -> {part}", order)
-        bars(axes[1], models, ["->text R@1", "->text R@5", "->text R@10"], f"{key}: {part} -> text", order)
-        if extra and part == "audio":
-            bars(axes[2], results[part]["esc50"]["models"], ["zero_shot_acc", "mAP", "P@10"],
-                 "ESC-50: zero-shot, sound -> sound", order + ["mel_stats"])
-        elif extra:
-            bars(axes[2], results[part]["cifar10"]["models"], ["mAP", "P@10"], "CIFAR-10: image -> image",
-                 order + ["colour_hist"])
-            axes[2].legend(fontsize=8)
-        axes[0].legend(fontsize=8)
-        save(fig, out, f"{part}.png")
+        cols = min(4, len(axes_spec))
+        rows = -(-len(axes_spec) // cols)
+        fig, axes = plt.subplots(rows, cols, figsize=(4.6 * cols, 4.0 * rows), squeeze=False)
+        for ax, (models, keys, title) in zip(axes.ravel(), axes_spec):
+            bars(ax, models, keys, title, order + ["mel_stats", "colour_hist"])
+        for ax in axes.ravel()[len(axes_spec):]:
+            ax.axis("off")
+        handles, labels = {}, {}
+        for ax in axes.ravel():
+            for h, lab in zip(*ax.get_legend_handles_labels()):
+                handles.setdefault(lab, h)
+        fig.legend(list(handles.values()), list(handles), loc="lower center", ncol=4, fontsize=8)
+        fig.tight_layout(rect=(0, 0.06, 1, 1))
+        fig.savefig(os.path.join(out, f"{part}.png"), dpi=150), plt.close(fig)
+        print(f"-> {os.path.join(out, f'{part}.png')}")
 
 
 def embed_in_page(results, page):
@@ -152,28 +175,106 @@ def readme_results(results):
             out.append(md_table(T[s]["models"], ["text", "text_scratch", "tiny_bert_raw", "bm25", "minilm"],
                                 ["R@1", "R@5", "R@10", "R@100", "MRR@10", "nDCG@10"]))
     cm = ["text->R@1", "text->R@5", "text->R@10", "->text R@1", "->text R@5", "->text R@10"]
-    I = results.get("image", {}).get("flickr30k_test")
-    if I and "n_items" in I:
-        out.append(f"**Image: Flickr30k test**, {I['n_items']:,} images, {I['n_captions']:,} captions")
-        out.append(md_table(I["models"], ["image", "image_scratch", "untrained", "chance"], cm,
-                            {c: c.replace("text->", "T→I ").replace("->text ", "I→T ") for c in cm}))
-    if "cifar10" in results.get("image", {}):
-        out.append("**Image → image: CIFAR-10**, 2,000 images, 10 classes, never trained on (right = same class)")
-        out.append(md_table(results["image"]["cifar10"]["models"],
-                            ["image", "image_scratch", "colour_hist", "untrained", "chance"], ["mAP", "P@10"], {}))
-    A = results.get("audio", {})
-    if "n_items" in A.get("clotho_test", {}):
-        C = A["clotho_test"]
-        out.append(f"**Audio: Clotho test**, {C['n_items']:,} clips, {C['n_captions']:,} captions")
-        out.append(md_table(C["models"], ["audio", "audio_scratch", "untrained", "chance"], cm,
-                            {c: c.replace("text->", "T→A ").replace("->text ", "A→T ") for c in cm}))
-    if "esc50" in A:
-        out.append("**Audio: ESC-50**, 2,000 clips, 50 classes, never trained on: zero-shot (prompt \"the sound of <class>\") "
-                   "and sound → sound search (right = same class)")
-        out.append(md_table(A["esc50"]["models"], ["audio", "audio_scratch", "mel_stats", "untrained", "chance"],
-                            ["zero_shot_acc", "mAP", "P@10"], {"zero_shot_acc": "zero-shot acc"}))
+    I, A = results.get("image", {}), results.get("audio", {})
+    for key, title, what, short in (("flickr30k_test", "Flickr30k test", "images", "I"),
+                                    ("coco_test", "COCO test (Karpathy 5k)", "images", "I")):
+        if "n_items" in I.get(key, {}):
+            out.append(f"**Image: {title}**, {I[key]['n_items']:,} {what}, {I[key]['n_captions']:,} captions")
+            out.append(md_table(I[key]["models"], ["image", "image_scratch", "untrained", "chance"], cm,
+                                {c: c.replace("text->", f"T→{short} ").replace("->text ", f"{short}→T ") for c in cm}))
+    for key, title in (("cifar100", "CIFAR-100 test"), ("tinyimagenet", "Tiny-ImageNet validation")):
+        if key in I:
+            out.append(f"**Image: {title}**, {I[key]['n_images']:,} images, {I[key]['n_classes']} classes, zero-shot "
+                       "(mean of 8 text prompts per class, held-out images)")
+            out.append(md_table(I[key]["models"], ["image", "image_scratch", "untrained", "chance"], ["top1", "top5"],
+                                {"top1": "top-1", "top5": "top-5"}))
+    if "cifar10" in I:
+        out.append(f"**Image → image: CIFAR-10**, {I['cifar10']['n_images']:,} images, 10 classes, never trained on "
+                   "(right = same class)")
+        out.append(md_table(I["cifar10"]["models"], ["image", "image_scratch", "colour_hist", "untrained", "chance"],
+                            ["mAP", "P@10"], {}))
+    for key, title in (("clotho_test", "Clotho test"), ("audiocaps_test", "AudioCaps test"),
+                       ("musiccaps_test", "MusicCaps held-out 15% (music)")):
+        if "n_items" in A.get(key, {}):
+            C = A[key]
+            out.append(f"**Audio: {title}**, {C['n_items']:,} clips, {C['n_captions']:,} captions")
+            out.append(md_table(C["models"], ["audio", "audio_scratch", "untrained", "chance"], cm,
+                                {c: c.replace("text->", "T→A ").replace("->text ", "A→T ") for c in cm}))
+    for key, title in (("esc50", "ESC-50 (prompt \"the sound of <class>\") and sound → sound search"),
+                       ("gtzan", "GTZAN genres (mean of 8 music prompts) and music → music search")):
+        if key in A:
+            out.append(f"**Audio: {A[key]['n_clips']:,} clips, {A[key]['n_classes']} classes, never trained on: {title}** "
+                       "(right = same class)")
+            out.append(md_table(A[key]["models"], ["audio", "audio_scratch", "mel_stats", "untrained", "chance"],
+                                ["zero_shot_acc", "mAP", "P@10"], {"zero_shot_acc": "zero-shot acc"}))
     return "\n\n".join(out) + "\n\nAll numbers in %. R@k = Recall@k (text: share of the relevant documents in " \
         "the top k; image / audio: a right item in the top k)."
+
+
+DATA_NAMES = {
+    "msmarco": "MS MARCO triplets, BM25 negative (`sentence-transformers/msmarco-bm25`)",
+    "squad": "SQuAD v1.1 train, negative from the same article", "nq": "Natural Questions, BM25 negative",
+    "gooaq": "GooAQ (seeded 300k of 3M), BM25 negative", "flickr30k": "Flickr30k (Karpathy split)",
+    "coco": "COCO captions (14 of 38 shards; Karpathy 5k test)", "tinyimagenet": "Tiny-ImageNet, 200 classes (prompts)",
+    "cifar100": "CIFAR-100, 100 classes (prompts)", "cifar10": "CIFAR-10 (image → image)",
+    "clotho": "Clotho v2", "audiocaps": "AudioCaps (200 of 492 train shards)", "macs": "MACS", "wavtext5k": "WavText5K",
+    "musiccaps": "MusicCaps (seeded 15% held out)", "songdescriber": "Song Describer (whole songs, cut at 3 min)",
+    "fma": "FMA genres (prompts)", "gtzan": "GTZAN, 10 genres", "esc50": "ESC-50, 50 classes",
+    "squad_dev": "SQuAD dev", "msmarco_dev": "MS MARCO v1.1 dev subset", "scifact": "BeIR SciFact",
+}
+
+
+def data_rows(sources):
+    """data/sources.json -> one row per (modality, source): train / val / test counts, as measured on disk."""
+    table = {}
+    for r in sources:
+        key = (r["modality"], r["source"])
+        t = table.setdefault(key, {"train": [], "val": [], "test": []})
+        n = r.get("items", r.get("rows"))
+        unit = "rows" if r["modality"] == "text" else ("images" if r["modality"] == "image" else "clips")
+        if r["modality"] == "text" and r["role"] == "test":
+            parts = f"{n:,} queries, {r['documents']:,} documents"
+        else:
+            parts = f"{n:,} {unit}"
+            if r.get("captions"):
+                parts += f", {r['captions']:,} captions"
+            if r.get("classes"):
+                parts += f", {r['classes']} classes"
+            if r.get("hours"):
+                parts += f", {r['hours']} h"
+        t[r["role"]].append(parts)
+    return table
+
+
+def readme_data(sources):
+    lines = ["| | Source | Train | Validation | Test (never trained on) |", "|---|---|---|---|---|"]
+    for (modality, source), t in data_rows(sources).items():
+        lines.append(f"| {modality} | {DATA_NAMES.get(source, source)} | {'; '.join(t['train']) or '–'} | "
+                     f"{'; '.join(t['val']) or '–'} | {'; '.join(t['test']) or '–'} |")
+    return "\n".join(lines)
+
+
+def fill_marked(path, mark, body):
+    if not os.path.exists(path):
+        return
+    text = open(path, encoding="utf-8").read()
+    text = re.sub(rf"(<!-- {mark} -->\n).*?(\n<!-- /{mark} -->)", lambda m: m.group(1) + body + m.group(2), text,
+                  count=1, flags=re.S)
+    open(path, "w", encoding="utf-8").write(text)
+    print(f"-> {path}")
+
+
+def embed_data(sources, page):
+    """data/sources.json inside <script id="data-sources"> of the project page (its Data table)."""
+    if not os.path.exists(page):
+        return
+    html = open(page, encoding="utf-8").read()
+    rows = [{"modality": m, "source": DATA_NAMES.get(s, s), **t} for (m, s), t in data_rows(sources).items()]
+    data = json.dumps(rows, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
+    html = re.sub(r'(<script id="data-sources" type="application/json">).*?(</script>)',
+                  lambda m: m.group(1) + data + m.group(2), html, count=1, flags=re.S)
+    open(page, "w", encoding="utf-8").write(html)
+    print(f"-> {page} (data table)")
 
 
 def fill_readme(results, path):
@@ -193,7 +294,15 @@ def main(argv=None):
     parser.add_argument("--out", default="docs/assets/plots")
     parser.add_argument("--page", default="docs/index.html")
     parser.add_argument("--readme", default="README.md")
+    parser.add_argument("--sources", default="data/sources.json", help="written by scripts/prepare_data.py")
+    parser.add_argument("--data_only", action="store_true", help="only the data tables")
     args = parser.parse_args(argv)
+    if os.path.exists(args.sources):
+        sources = json.load(open(args.sources))
+        fill_marked(args.readme, "DATA", readme_data(sources))
+        embed_data(sources, args.page)
+    if args.data_only:
+        return
     os.makedirs(args.out, exist_ok=True)
     plot_training(args.ckpt_dir, args.out)
     if os.path.exists(args.results):
