@@ -5,7 +5,8 @@ authors = [{ name = "Ismail Ben Alla" }]
 description = "Small text, image and audio embedding models trained from scratch in PyTorch, on top of tiny-bert."
 requires-python = ">=3.10"
 dependencies = [
-    "tiny-bert @ git+https://github.com/benisalla/tiny-bert",
+    "tiny-bert @ git+ssh://git@github.com/benisalla/tiny-bert.git",
+    "tiny-nn-search @ git+ssh://git@github.com/benisalla/tiny-nn-search.git",  # BM25
     "torch>=2.2",
     "numpy",
     "pillow",      # images
