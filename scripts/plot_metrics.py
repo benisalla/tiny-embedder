@@ -121,12 +121,69 @@ def embed_in_page(results, page):
     print(f"-> {page}")
 
 
+def pct(v):
+    return "–" if v is None else f"{100 * v:.1f}"
+
+
+def md_table(models, order, cols, names=None):
+    names = names or {}
+    lines = ["| Model | " + " | ".join(names.get(c, c) for c in cols) + " |", "|---|" + "---:|" * len(cols)]
+    for k in order:
+        if k in models:
+            m = models[k]
+            label = f"**{m['label']}**" if k in ("text", "image", "audio") else m["label"]
+            lines.append(f"| {label} | " + " | ".join(pct(m.get(c)) for c in cols) + " |")
+    return "\n".join(lines)
+
+
+def readme_results(results):
+    """Markdown tables of every measured number (in %), for the README."""
+    out = []
+    T = results.get("text", {})
+    titles = {"squad_dev": "SQuAD dev (question -> paragraph)", "msmarco_dev": "MS MARCO dev subset",
+              "scifact": "SciFact (out of domain)"}
+    for s in ("squad_dev", "msmarco_dev", "scifact"):
+        if s in T:
+            out.append(f"**Text: {titles[s]}**, {T[s]['n_queries']:,} queries, {T[s]['n_docs']:,} documents")
+            out.append(md_table(T[s]["models"], ["text", "text_scratch", "tiny_bert_raw", "bm25", "minilm"],
+                                ["R@1", "R@5", "R@10", "R@100", "MRR@10", "nDCG@10"]))
+    cm = ["text->R@1", "text->R@5", "text->R@10", "->text R@1", "->text R@5", "->text R@10"]
+    I = results.get("image", {}).get("flickr30k_test")
+    if I and "n_items" in I:
+        out.append(f"**Image: Flickr30k test**, {I['n_items']:,} images, {I['n_captions']:,} captions")
+        out.append(md_table(I["models"], ["image", "image_scratch", "untrained", "chance"], cm,
+                            {c: c.replace("text->", "T→I ").replace("->text ", "I→T ") for c in cm}))
+    A = results.get("audio", {})
+    if "n_items" in A.get("clotho_test", {}):
+        C = A["clotho_test"]
+        out.append(f"**Audio: Clotho test**, {C['n_items']:,} clips, {C['n_captions']:,} captions")
+        out.append(md_table(C["models"], ["audio", "audio_scratch", "untrained", "chance"], cm,
+                            {c: c.replace("text->", "T→A ").replace("->text ", "A→T ") for c in cm}))
+    if "esc50" in A:
+        out.append("**Audio: ESC-50**, 2,000 clips, 50 classes, never trained on (zero-shot prompt \"the sound of <class>\")")
+        out.append(md_table(A["esc50"]["models"], ["audio", "audio_scratch", "mel_stats", "untrained", "chance"],
+                            ["zero_shot_acc", "mAP", "P@10"], {"zero_shot_acc": "zero-shot acc"}))
+    return "\n\n".join(out) + "\n\nAll numbers in %. R@k = Recall@k (text: share of the relevant documents in " \
+        "the top k; image / audio: a right item in the top k)."
+
+
+def fill_readme(results, path):
+    if not os.path.exists(path):
+        return
+    text = open(path, encoding="utf-8").read()
+    text = re.sub(r"(<!-- RESULTS -->\n).*?(\n<!-- /RESULTS -->)", lambda m: m.group(1) + readme_results(results)
+                  + m.group(2), text, count=1, flags=re.S)
+    open(path, "w", encoding="utf-8").write(text)
+    print(f"-> {path}")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--ckpt_dir", default="checkpoints")
     parser.add_argument("--results", default="docs/assets/results.json")
     parser.add_argument("--out", default="docs/assets/plots")
     parser.add_argument("--page", default="docs/index.html")
+    parser.add_argument("--readme", default="README.md")
     args = parser.parse_args(argv)
     os.makedirs(args.out, exist_ok=True)
     plot_training(args.ckpt_dir, args.out)
@@ -134,6 +191,7 @@ def main(argv=None):
         results = json.load(open(args.results))
         plot_results(results, args.out)
         embed_in_page(results, args.page)
+        fill_readme(results, args.readme)
 
 
 if __name__ == "__main__":

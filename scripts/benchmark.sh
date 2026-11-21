@@ -59,5 +59,5 @@ run audio_scratch audio $AUDIO_STEPS --bert_init false
 stage "test every model on the same data"
 $SLOT $PY scripts/evaluate_all.py --ckpt_dir "$CKPT" --bert_ckpt "$BERT" --out "$SITE/assets/results.json" ${MINILM:+--minilm} \
     > "$LOGS/evaluate_all.log" 2>&1
-$PY scripts/plot_metrics.py --ckpt_dir "$CKPT" --results "$SITE/assets/results.json" --out "$SITE/assets/plots" --page "$SITE/index.html"
+$PY scripts/plot_metrics.py --ckpt_dir "$CKPT" --results "$SITE/assets/results.json" --out "$SITE/assets/plots" --page "$SITE/index.html" --readme "$SITE/../README.md"
 stage "done"

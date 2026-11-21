@@ -57,10 +57,32 @@ def prepare_text(out, seed=0):
     rng = random.Random(seed)
     os.makedirs(out, exist_ok=True)
 
+    # the MS MARCO dev subset first: its queries are also in the msmarco-bm25 triplets (v1.1 dev is part of
+    # the v2.1 train set), so every triplet that touches it is removed from the training data
+    mrows = read_parquet(hub_files("microsoft/ms_marco", "v1.1/validation-*.parquet"))
+    mrows = [r for r in mrows if sum(r["passages"]["is_selected"]) > 0]
+    random.Random(seed).shuffle(mrows)
+    corpus, queries, qrels, pid = {}, {}, {}, {}
+    for r in mrows[:2000]:
+        qid = str(r["query_id"])
+        queries[qid] = r["query"]
+        for sel, text in zip(r["passages"]["is_selected"], r["passages"]["passage_text"]):
+            if text not in pid:
+                pid[text] = f"m{len(pid)}"
+                corpus[pid[text]] = text
+            if sel:
+                qrels.setdefault(qid, {})[pid[text]] = 1
+    write_eval_set(out, "msmarco_dev", corpus, queries, qrels)
+    dev_queries = {q.strip().lower() for q in queries.values()}
+    dev_passages = set(corpus.values())
+
     print("MS MARCO triplets (BM25 hard negatives)")
     rows = read_parquet(hub_files("sentence-transformers/msmarco-bm25", "triplet/*.parquet"))
     rng.shuffle(rows)
-    marco = [{"query": r["query"], "pos": r["positive"], "neg": r["negative"], "source": "msmarco"} for r in rows]
+    marco = [{"query": r["query"], "pos": r["positive"], "neg": r["negative"], "source": "msmarco"} for r in rows
+             if r["query"].strip().lower() not in dev_queries
+             and r["positive"] not in dev_passages and r["negative"] not in dev_passages]
+    print(f"  {len(rows) - len(marco)} triplets dropped: their query or passage is in the msmarco_dev benchmark")
     marco_val, marco_train = marco[:1000], marco[1000:]
 
     print("SQuAD")
@@ -93,20 +115,6 @@ def prepare_text(out, seed=0):
     write_eval_set(out, "squad_dev", {cid[c]: c for c in contexts}, {r["id"]: r["question"] for r in dev},
                    {r["id"]: {cid[r["context"]]: 1} for r in dev})
 
-    mrows = read_parquet(hub_files("microsoft/ms_marco", "v1.1/validation-*.parquet"))
-    mrows = [r for r in mrows if sum(r["passages"]["is_selected"]) > 0]
-    random.Random(seed).shuffle(mrows)
-    corpus, queries, qrels, pid = {}, {}, {}, {}
-    for r in mrows[:2000]:
-        qid = str(r["query_id"])
-        queries[qid] = r["query"]
-        for sel, text in zip(r["passages"]["is_selected"], r["passages"]["passage_text"]):
-            if text not in pid:
-                pid[text] = f"m{len(pid)}"
-                corpus[pid[text]] = text
-            if sel:
-                qrels.setdefault(qid, {})[pid[text]] = 1
-    write_eval_set(out, "msmarco_dev", corpus, queries, qrels)
 
     sf_corpus = read_parquet(hub_files("BeIR/scifact", "corpus/*.parquet"))
     sf_queries = read_parquet(hub_files("BeIR/scifact", "queries/*.parquet"))
