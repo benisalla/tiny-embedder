@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>tiny-embedder · text, image and audio vectors</title>
 <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icons/icon-32.png">
+<link rel="apple-touch-icon" href="assets/icons/icon-180.png">
+<meta name="theme-color" content="#7C5CFF">
 <meta name="description" content="Small text, image and audio embedding models trained from scratch in PyTorch on top of tiny-bert, on one Mac.">
 <style>
   :root {
@@ -129,6 +132,16 @@
   .ex-clips audio { display: block; width: 100%; height: 36px; margin-top: 6px; }
   @media (max-width: 600px) { .ex-row { grid-template-columns: 1fr; } .ex-panel { padding: 14px; } .ex-strip { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 6px; } .ex-grid.pics, .ex-grid.g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .ex-grid.pics .ex-item { padding: 8px; } }
 
+  .arch-figure figure { margin: 28px 0 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; overflow-x: auto; }
+  .arch-figure img { display: block; width: 100%; min-width: 640px; height: auto; }
+  .arch-figure figcaption { color: var(--muted); font-size: 0.88rem; margin-top: 10px; }
+  .arch-figure .arch-dark { display: none; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .arch-figure .arch-light { display: none; }
+    :root:not([data-theme="light"]) .arch-figure .arch-dark { display: block; }
+  }
+  :root[data-theme="dark"] .arch-figure .arch-light { display: none; }
+  :root[data-theme="dark"] .arch-figure .arch-dark { display: block; }
 </style>
 </head>
 <body>
@@ -151,6 +164,14 @@
       <div class="card"><div class="name">Audio</div><p>Sounds and captions in one space (CLAP-style). A tiny transformer on log-mel patches, for Clotho.</p><div class="stat" data-stat="audio"></div></div>
     </div>
   </section>
+<section class="arch-figure" id="diagram" aria-label="tiny-embedder architecture">
+  <figure>
+    <img class="arch-light" src="assets/architecture.svg" alt="tiny-embedder architecture diagram (Excalidraw)">
+    <img class="arch-dark" src="assets/architecture-dark.svg" alt="tiny-embedder architecture diagram (Excalidraw)">
+    <figcaption>The architecture, drawn with Excalidraw · <a href="architecture.excalidraw" download>download the .excalidraw source</a> to open and edit it on excalidraw.com</figcaption>
+  </figure>
+</section>
+
 
   <section id="models">
     <h2>The models</h2>
