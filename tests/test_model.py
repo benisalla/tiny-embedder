@@ -2,10 +2,8 @@ import numpy as np
 import pytest
 import torch
 
-from conftest import tiny_config
 from tiny_bert import load_checkpoint as load_bert
-from tiny_embedder import (AudioEmbedder, ImageEmbedder, TextEmbedder, info_nce, load_checkpoint, new_model,
-                           save_checkpoint)
+from tiny_embedder import (AudioEmbedder, ImageEmbedder, TextEmbedder, info_nce, load_checkpoint, save_checkpoint)
 
 
 def test_text_tower_shapes_and_norm(make_model):

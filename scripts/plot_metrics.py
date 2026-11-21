@@ -23,7 +23,7 @@ BLUE, ORANGE, AQUA, YELLOW, MAGENTA, GRAY = "#2a78d6", "#eb6834", "#1baf7a", "#e
 INK, MUTED, GRID, SURFACE = "#0b0b0b", "#52514e", "#e6e5e1", "#fcfcfb"
 COLORS = {"text": BLUE, "image": BLUE, "audio": BLUE, "text_scratch": ORANGE, "image_scratch": ORANGE,
           "audio_scratch": ORANGE, "bm25": AQUA, "tiny_bert_raw": YELLOW, "minilm": MAGENTA, "untrained": GRAY,
-          "chance": "#c9c8c3", "mel_stats": AQUA}
+          "chance": "#c9c8c3", "mel_stats": AQUA, "colour_hist": AQUA}
 
 plt.rcParams.update({
     "figure.facecolor": SURFACE, "axes.facecolor": SURFACE, "savefig.facecolor": SURFACE,
@@ -97,13 +97,17 @@ def plot_results(results, out):
         if part not in results or key not in results[part]:
             continue
         models = results[part][key]["models"]
-        extra = part == "audio" and "esc50" in results[part]
+        extra_key = {"image": "cifar10", "audio": "esc50"}[part]
+        extra = extra_key in results[part]
         fig, axes = plt.subplots(1, 3 if extra else 2, figsize=(15 if extra else 10, 4.2))
         bars(axes[0], models, ["text->R@1", "text->R@5", "text->R@10"], f"{key}: text -> {part}", order)
         bars(axes[1], models, ["->text R@1", "->text R@5", "->text R@10"], f"{key}: {part} -> text", order)
-        if extra:
-            bars(axes[2], results[part]["esc50"]["models"], ["zero_shot_acc", "mAP", "P@10"], "ESC-50 (never trained on)",
-                 order + ["mel_stats"])
+        if extra and part == "audio":
+            bars(axes[2], results[part]["esc50"]["models"], ["zero_shot_acc", "mAP", "P@10"],
+                 "ESC-50: zero-shot, sound -> sound", order + ["mel_stats"])
+        elif extra:
+            bars(axes[2], results[part]["cifar10"]["models"], ["mAP", "P@10"], "CIFAR-10: image -> image",
+                 order + ["colour_hist"])
             axes[2].legend(fontsize=8)
         axes[0].legend(fontsize=8)
         save(fig, out, f"{part}.png")
@@ -153,6 +157,10 @@ def readme_results(results):
         out.append(f"**Image: Flickr30k test**, {I['n_items']:,} images, {I['n_captions']:,} captions")
         out.append(md_table(I["models"], ["image", "image_scratch", "untrained", "chance"], cm,
                             {c: c.replace("text->", "T→I ").replace("->text ", "I→T ") for c in cm}))
+    if "cifar10" in results.get("image", {}):
+        out.append("**Image → image: CIFAR-10**, 2,000 images, 10 classes, never trained on (right = same class)")
+        out.append(md_table(results["image"]["cifar10"]["models"],
+                            ["image", "image_scratch", "colour_hist", "untrained", "chance"], ["mAP", "P@10"], {}))
     A = results.get("audio", {})
     if "n_items" in A.get("clotho_test", {}):
         C = A["clotho_test"]
@@ -160,7 +168,8 @@ def readme_results(results):
         out.append(md_table(C["models"], ["audio", "audio_scratch", "untrained", "chance"], cm,
                             {c: c.replace("text->", "T→A ").replace("->text ", "A→T ") for c in cm}))
     if "esc50" in A:
-        out.append("**Audio: ESC-50**, 2,000 clips, 50 classes, never trained on (zero-shot prompt \"the sound of <class>\")")
+        out.append("**Audio: ESC-50**, 2,000 clips, 50 classes, never trained on: zero-shot (prompt \"the sound of <class>\") "
+                   "and sound → sound search (right = same class)")
         out.append(md_table(A["esc50"]["models"], ["audio", "audio_scratch", "mel_stats", "untrained", "chance"],
                             ["zero_shot_acc", "mAP", "P@10"], {"zero_shot_acc": "zero-shot acc"}))
     return "\n\n".join(out) + "\n\nAll numbers in %. R@k = Recall@k (text: share of the relevant documents in " \

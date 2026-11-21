@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="tiny-embedder logo">
+<title>tiny-embedder</title>
+<rect x="4" y="4" width="120" height="120" rx="30" fill="#7C5CFF"/>
+<path d="M4 34 Q4 4 34 4 H94 Q124 4 124 34 V40 Q64 22 4 40 Z" fill="#fff" opacity=".10"/>
+<rect x="4" y="4" width="120" height="120" rx="30" fill="none" stroke="#5235D6" stroke-opacity=".35" stroke-width="2"/>
+
+<g transform="rotate(-16 64 66)">
+<path d="M100 48 q12 -6 14 -18" stroke="#9BE38B" stroke-width="5" fill="none" stroke-linecap="round"/>
+<rect x="14" y="44" width="100" height="44" rx="22" fill="#fff"/>
+<path d="M22 66 Q64 92 106 66" stroke="#E7E1FF" stroke-width="3" fill="none"/>
+<circle cx="38" cy="66" r="13" fill="#F2B33D"/>
+<circle cx="64" cy="66" r="13" fill="#FF7A6B"/>
+<circle cx="90" cy="66" r="13" fill="#22C3B0"/>
+<circle cx="34" cy="63" r="2.2" fill="#2A2733"/><circle cx="42" cy="63" r="2.2" fill="#2A2733"/><path d="M35 69 Q38 72 41 69" stroke="#2A2733" stroke-width="1.8" fill="none" stroke-linecap="round"/><circle cx="60" cy="63" r="2.2" fill="#2A2733"/><circle cx="68" cy="63" r="2.2" fill="#2A2733"/><path d="M61 69 Q64 72 67 69" stroke="#2A2733" stroke-width="1.8" fill="none" stroke-linecap="round"/><circle cx="86" cy="63" r="2.2" fill="#2A2733"/><circle cx="94" cy="63" r="2.2" fill="#2A2733"/><path d="M87 69 Q90 72 93 69" stroke="#2A2733" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+</g>
+</svg>

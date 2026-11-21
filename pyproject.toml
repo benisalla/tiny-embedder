@@ -3,6 +3,7 @@ name = "tiny-embedder"
 version = "0.1.0"
 authors = [{ name = "Ismail Ben Alla" }]
 description = "Small text, image and audio embedding models trained from scratch in PyTorch, on top of tiny-bert."
+keywords = ["embeddings", "sentence-embeddings", "bi-encoder", "contrastive-learning", "clip", "clap", "multimodal", "image-retrieval", "audio-retrieval", "dense-retrieval", "pytorch", "from-scratch", "vision-transformer"]
 requires-python = ">=3.10"
 dependencies = [
     "tiny-bert @ git+ssh://git@github.com/benisalla/tiny-bert.git",

@@ -1,3 +1,8 @@
+<p align="center">
+  <img src="docs/assets/logo.svg" width="128" height="128" alt="tiny-embedder logo">
+</p>
+<p align="center"><b>tiny-embedder</b> · Text, image and sound embeddings, from scratch</p>
+
 # Tiny Embedder FROM SCRATCH
 
 Small **text, image and audio embedding models** trained from scratch in PyTorch on one Mac (M5, 16 GB). Every
