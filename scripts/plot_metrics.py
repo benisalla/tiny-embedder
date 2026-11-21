@@ -7,10 +7,12 @@ Graphs from the training metrics (checkpoints/*.metrics.jsonl) and the benchmark
     text.png       Recall@10 / nDCG@10 on SQuAD dev, MS MARCO dev, SciFact for every model and baseline
     image.png      Flickr30k test Recall@1/5/10, both directions
     audio.png      Clotho test Recall@1/5/10, both directions, and ESC-50 zero-shot accuracy / mAP
+and copies results.json into docs/index.html (the page reads it from there, no server needed).
 """
 import argparse
 import json
 import os
+import re
 
 import matplotlib
 
@@ -107,16 +109,31 @@ def plot_results(results, out):
         save(fig, out, f"{part}.png")
 
 
+def embed_in_page(results, page):
+    """Put the results inside <script id="results-data"> of the project page."""
+    if not os.path.exists(page):
+        return
+    html = open(page, encoding="utf-8").read()
+    data = json.dumps(results, separators=(",", ":")).replace("</", "<\\/")
+    html = re.sub(r'(<script id="results-data" type="application/json">).*?(</script>)',
+                  lambda m: m.group(1) + data + m.group(2), html, count=1, flags=re.S)
+    open(page, "w", encoding="utf-8").write(html)
+    print(f"-> {page}")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--ckpt_dir", default="checkpoints")
     parser.add_argument("--results", default="docs/assets/results.json")
     parser.add_argument("--out", default="docs/assets/plots")
+    parser.add_argument("--page", default="docs/index.html")
     args = parser.parse_args(argv)
     os.makedirs(args.out, exist_ok=True)
     plot_training(args.ckpt_dir, args.out)
     if os.path.exists(args.results):
-        plot_results(json.load(open(args.results)), args.out)
+        results = json.load(open(args.results))
+        plot_results(results, args.out)
+        embed_in_page(results, args.page)
 
 
 if __name__ == "__main__":

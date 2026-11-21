@@ -43,22 +43,24 @@ def tokenizer_fingerprint(tokenizer):
 class TokenStore:
     """
     A list of texts, each tokenized once (no [CLS] / [SEP]), stored flat: ids[offsets[i]:offsets[i + 1]].
-    `cache` (a .npz path) keeps the result for the next run with the same tokenizer.
+    `cache` (a path prefix) keeps the result on disk as .npy files for the next run with the same tokenizer;
+    they are memory-mapped, not loaded (uint16 ids: the vocabulary has < 65536 tokens).
     """
 
     def __init__(self, texts, tokenizer, cache=None, max_tokens=256):
         if cache:
-            cache = f"{cache}.{tokenizer_fingerprint(tokenizer)}.npz"
-        if cache and os.path.exists(cache):
-            z = np.load(cache)
-            self.ids, self.offsets = z["ids"], z["offsets"]
-            assert len(self.offsets) == len(texts) + 1, f"stale cache {cache}"
+            cache = f"{cache}.{tokenizer_fingerprint(tokenizer)}"
+        if cache and os.path.exists(cache + ".offsets.npy"):
+            self.ids = np.load(cache + ".ids.npy", mmap_mode="r")
+            self.offsets = np.load(cache + ".offsets.npy", mmap_mode="r")
+            assert texts is None or len(self.offsets) == len(texts) + 1, f"stale cache {cache}"
         else:
             seqs = [s[:max_tokens] for s in tokenizer.encode_many(texts)]
             self.offsets = np.cumsum([0] + [len(s) for s in seqs]).astype(np.int64)
-            self.ids = np.fromiter((t for s in seqs for t in s), dtype=np.int32, count=int(self.offsets[-1]))
+            dtype = np.uint16 if len(tokenizer) < 65536 else np.int32
+            self.ids = np.fromiter((t for s in seqs for t in s), dtype=dtype, count=int(self.offsets[-1]))
             if cache:
-                np.savez(cache, ids=self.ids, offsets=self.offsets)
+                np.save(cache + ".ids.npy", self.ids), np.save(cache + ".offsets.npy", self.offsets)
         self.tokenizer = tokenizer
 
     def __len__(self):
@@ -87,21 +89,43 @@ class TextTriplets:
         ===========================================================================
     """
 
-    def __init__(self, rows, tokenizer, cache=None, query_max_len=48, doc_max_len=192, mix=None):
-        text_id = {}
-        for r in rows:
-            for k in ("query", "pos", "neg"):
-                text_id.setdefault(r[k], len(text_id))
-        self.store = TokenStore(list(text_id), tokenizer, cache)
-        self.q = np.array([text_id[r["query"]] for r in rows])
-        self.p = np.array([text_id[r["pos"]] for r in rows])
-        self.n = np.array([text_id[r["neg"]] for r in rows])
-        self.source = np.array([r.get("source", "") for r in rows])
+    def __init__(self, rows, tokenizer, cache=None, query_max_len=48, doc_max_len=192, mix=None, index=None):
+        if index is None:  # rows: a list of {"query", "pos", "neg", "source"} (or an iterator over them)
+            text_id, q, p, n, source = {}, [], [], [], []
+            for r in rows:
+                for k, col in (("query", q), ("pos", p), ("neg", n)):
+                    col.append(text_id.setdefault(r[k], len(text_id)))
+                source.append(r.get("source", ""))
+            index = dict(q=np.array(q), p=np.array(p), n=np.array(n), source=np.array(source))
+            self.store = TokenStore(list(text_id), tokenizer, cache)
+            del text_id
+        else:
+            self.store = TokenStore(None, tokenizer, cache)
+        self.q, self.p, self.n, self.source = index["q"], index["p"], index["n"], index["source"]
         self.qlen, self.dlen = query_max_len, doc_max_len
         self.mix = mix or {}
         self.pools = {s: np.flatnonzero(self.source == s) for s in np.unique(self.source)}
         rest = [p for s, p in self.pools.items() if s not in self.mix]
         self.rest = np.concatenate(rest) if rest else np.arange(len(self))
+
+    @classmethod
+    def from_jsonl(cls, path, tokenizer, cache, **kwargs):
+        """
+        Read a (big) jsonl once, streaming it; the row -> text index arrays and the token ids are cached next to
+        `cache`, so later runs only memory-map numpy arrays (no strings in RAM).
+        """
+        index_path = f"{cache}.{tokenizer_fingerprint(tokenizer)}.index.npz"
+        if os.path.exists(index_path):
+            return cls(None, tokenizer, cache, index=dict(np.load(index_path)), **kwargs)
+
+        def rows():
+            with open(path, encoding="utf-8") as f:
+                for line in f:
+                    if line.strip():
+                        yield json.loads(line)
+        data = cls(rows(), tokenizer, cache, **kwargs)
+        np.savez(index_path, q=data.q, p=data.p, n=data.n, source=data.source)
+        return data
 
     def __len__(self):
         return len(self.q)

@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tiny-embedder · text, image and audio vectors</title>
+<meta name="description" content="Small text, image and audio embedding models trained from scratch in PyTorch on top of tiny-bert, on one Mac.">
+<style>
+  :root {
+    --bg: #fcfcfb; --surface: #ffffff; --ink: #0b0b0b; --ink-2: #52514e; --muted: #8a8984; --line: #e6e5e1;
+    --accent: #b8860b; --blue: #2a78d6; --orange: #eb6834; --good: #1a8f5a; --bad: #d04545;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #121214; --surface: #1a1a1d; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #8f8e88; --line: #2c2c30;
+      --accent: #f2c14e; --blue: #3987e5; --orange: #d95926; --good: #3cbf7f; --bad: #e66767;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #121214; --surface: #1a1a1d; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #8f8e88; --line: #2c2c30;
+    --accent: #f2c14e; --blue: #3987e5; --orange: #d95926; --good: #3cbf7f; --bad: #e66767;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 0 16px 80px; }
+  a { color: var(--blue); }
+  h1 { font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1.1; margin: 0 0 12px; letter-spacing: -0.02em; }
+  h2 { font-size: 1.6rem; margin: 64px 0 8px; letter-spacing: -0.01em; }
+  h3 { margin: 0 0 6px; }
+  p.lead { font-size: 1.15rem; color: var(--ink-2); max-width: 720px; }
+  .muted { color: var(--muted); }
+  code { font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--line); padding: 1px 6px; border-radius: 6px; }
+  pre { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; overflow-x: auto; font: 13px/1.5 ui-monospace, Menlo, monospace; }
+  header.top { display: flex; justify-content: space-between; align-items: center; padding: 20px 0; gap: 12px; flex-wrap: wrap; }
+  header.top nav { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+  header.top a { text-decoration: none; color: var(--ink-2); }
+  .theme { border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); border-radius: 999px; padding: 4px 12px; cursor: pointer; font: inherit; font-size: 0.85rem; }
+  .hero { padding: 40px 0 8px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 28px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+  .card .name { font-size: 1.3rem; font-weight: 700; color: var(--accent); }
+  .card .stat { font-size: 0.9rem; color: var(--muted); }
+  .figure { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin: 16px 0; }
+  .figure svg { width: 100%; height: auto; display: block; }
+  .figure .cap { font-size: 0.9rem; color: var(--muted); margin-top: 8px; }
+  svg text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; fill: var(--ink); }
+  svg .box { fill: var(--bg); stroke: var(--line); stroke-width: 1.5; }
+  svg .pre { fill: var(--bg); stroke: var(--accent); stroke-width: 2; }
+  svg .new { fill: var(--bg); stroke: var(--blue); stroke-width: 2; }
+  svg .arrow { stroke: var(--muted); stroke-width: 1.5; fill: none; marker-end: url(#tip); }
+  svg .small { font-size: 12px; fill: var(--ink-2); }
+  svg .tiny { font-size: 11px; fill: var(--muted); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+  img.plot { width: 100%; border-radius: var(--radius); border: 1px solid var(--line); background: #fcfcfb; display: block; }
+  .plots { display: grid; gap: 16px; margin-top: 16px; }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); margin: 12px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  th { color: var(--ink-2); font-weight: 600; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.ours td { font-weight: 600; }
+  tr.ours td:first-child { color: var(--accent); }
+  td.best { color: var(--good); }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.88rem; color: var(--ink-2); }
+  .legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 2px solid var(--c); }
+  footer { margin-top: 80px; color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--line); padding-top: 20px; }
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <strong>tiny-embedder</strong>
+    <nav><a href="#models">Models</a><a href="#data">Data</a><a href="#results">Results</a><a href="#use">Use it</a><a href="https://github.com/benisalla/tiny-embedder">GitHub</a>
+      <button class="theme" id="theme" type="button">theme</button></nav>
+  </header>
+
+  <section class="hero">
+    <h1>Text, images and sounds as <em>vectors</em>.</h1>
+    <p class="lead">Three small embedding models trained from scratch in PyTorch on one Mac. Each one turns its input
+      into a 256-number vector, so similar things end up close together. Every text tower starts from
+      <a href="https://github.com/benisalla/tiny-bert">tiny-bert</a>.</p>
+    <div class="cards" id="cards">
+      <div class="card"><div class="name">Text</div><p>Queries and passages in one space. Bi-encoder trained on MS MARCO and SQuAD with in-batch and hard negatives.</p><div class="stat" data-stat="text"></div></div>
+      <div class="card"><div class="name">Image</div><p>Images and captions in one space (CLIP-style). A tiny ViT next to tiny-bert, trained on Flickr30k.</p><div class="stat" data-stat="image"></div></div>
+      <div class="card"><div class="name">Audio</div><p>Sounds and captions in one space (CLAP-style). A tiny transformer on log-mel patches, trained on Clotho.</p><div class="stat" data-stat="audio"></div></div>
+    </div>
+  </section>
+
+  <section id="models">
+    <h2>The models</h2>
+    <div class="legend"><span style="--c: var(--accent)">starts from tiny-bert (pre-trained)</span><span style="--c: var(--blue)">new, random at the start</span></div>
+
+    <div class="figure">
+      <svg viewBox="0 0 960 230" role="img" aria-label="Text embedder: query and passage go through the same tiny-bert tower">
+        <defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>
+        <text x="0" y="18" font-weight="700">Text embedder (bi-encoder)</text>
+        <rect class="box" x="0" y="40" width="200" height="46" rx="10"/><text x="100" y="68" text-anchor="middle" class="small">query: "who wrote hamlet"</text>
+        <rect class="box" x="0" y="140" width="200" height="46" rx="10"/><text x="100" y="168" text-anchor="middle" class="small">passage (+ a hard negative)</text>
+        <path class="arrow" d="M200,63 L250,63"/><path class="arrow" d="M200,163 L250,163"/>
+        <rect class="box" x="252" y="40" width="120" height="146" rx="10"/><text x="312" y="105" text-anchor="middle" class="small">byte-level</text><text x="312" y="122" text-anchor="middle" class="small">BPE tokens</text>
+        <path class="arrow" d="M372,113 L420,113"/>
+        <rect class="pre" x="422" y="40" width="210" height="146" rx="10"/><text x="527" y="98" text-anchor="middle" font-weight="600">tiny-bert</text>
+        <text x="527" y="118" text-anchor="middle" class="small">6 EBlocks × 256, RoPE,</text><text x="527" y="135" text-anchor="middle" class="small">RMSNorm, SwiGLU</text>
+        <text x="527" y="160" text-anchor="middle" class="tiny">one tower, shared by both sides</text>
+        <path class="arrow" d="M632,113 L680,113"/>
+        <rect class="new" x="682" y="70" width="130" height="86" rx="10"/><text x="747" y="106" text-anchor="middle" class="small">mean pool</text><text x="747" y="124" text-anchor="middle" class="small">+ projection</text>
+        <path class="arrow" d="M812,113 L850,113"/>
+        <text x="858" y="108" class="small">L2-normalised</text><text x="858" y="126" class="small">vector (256)</text>
+      </svg>
+      <div class="cap">Queries and passages go through the same weights. Score = dot product = cosine similarity.</div>
+    </div>
+
+    <div class="grid2">
+      <div class="figure">
+        <svg viewBox="0 0 460 300" role="img" aria-label="Image embedder: a tiny ViT and a tiny-bert text tower">
+          <text x="0" y="18" font-weight="700">Image embedder (CLIP-style)</text>
+          <rect class="box" x="0" y="44" width="96" height="96" rx="8"/>
+          <g stroke="var(--line)"><path d="M24,44 V140 M48,44 V140 M72,44 V140 M0,68 H96 M0,92 H96 M0,116 H96"/></g>
+          <text x="48" y="160" text-anchor="middle" class="tiny">96 px, 8 × 8 patches</text>
+          <path class="arrow" d="M96,92 L130,92"/>
+          <rect class="new" x="132" y="48" width="170" height="88" rx="10"/><text x="217" y="78" text-anchor="middle" font-weight="600">tiny ViT</text>
+          <text x="217" y="98" text-anchor="middle" class="small">patch embed + positions</text><text x="217" y="116" text-anchor="middle" class="small">6 tiny-bert EBlocks</text>
+          <path class="arrow" d="M302,92 L336,92"/>
+          <rect class="new" x="338" y="66" width="110" height="52" rx="10"/><text x="393" y="88" text-anchor="middle" class="small">mean pool</text><text x="393" y="105" text-anchor="middle" class="small">+ proj + L2</text>
+          <rect class="box" x="0" y="200" width="120" height="48" rx="10"/><text x="60" y="222" text-anchor="middle" class="small">"a dog runs on</text><text x="60" y="238" text-anchor="middle" class="small">the beach"</text>
+          <path class="arrow" d="M120,224 L130,224"/>
+          <rect class="pre" x="132" y="180" width="170" height="88" rx="10"/><text x="217" y="218" text-anchor="middle" font-weight="600">tiny-bert</text><text x="217" y="238" text-anchor="middle" class="small">text tower</text>
+          <path class="arrow" d="M302,224 L336,224"/>
+          <rect class="new" x="338" y="198" width="110" height="52" rx="10"/><text x="393" y="220" text-anchor="middle" class="small">mean pool</text><text x="393" y="237" text-anchor="middle" class="small">+ proj + L2</text>
+          <text x="230" y="292" text-anchor="middle" class="tiny">both vectors live in the same 256-d space</text>
+        </svg>
+      </div>
+      <div class="figure">
+        <svg viewBox="0 0 460 300" role="img" aria-label="Audio embedder: log-mel patches and a tiny-bert text tower">
+          <text x="0" y="18" font-weight="700">Audio embedder (CLAP-style)</text>
+          <rect class="box" x="0" y="52" width="110" height="80" rx="6"/>
+          <g fill="var(--accent)" opacity="0.55"><rect x="6" y="100" width="10" height="26"/><rect x="20" y="84" width="10" height="42"/><rect x="34" y="70" width="10" height="56"/><rect x="48" y="92" width="10" height="34"/><rect x="62" y="64" width="10" height="62"/><rect x="76" y="88" width="10" height="38"/><rect x="90" y="104" width="10" height="22"/></g>
+          <text x="55" y="152" text-anchor="middle" class="tiny">log-mel, 64 bands, 10 s</text>
+          <path class="arrow" d="M110,92 L130,92"/>
+          <rect class="new" x="132" y="48" width="170" height="88" rx="10"/><text x="217" y="78" text-anchor="middle" font-weight="600">audio transformer</text>
+          <text x="217" y="98" text-anchor="middle" class="small">16 × 16 patches (256)</text><text x="217" y="116" text-anchor="middle" class="small">6 tiny-bert EBlocks</text>
+          <path class="arrow" d="M302,92 L336,92"/>
+          <rect class="new" x="338" y="66" width="110" height="52" rx="10"/><text x="393" y="88" text-anchor="middle" class="small">mean pool</text><text x="393" y="105" text-anchor="middle" class="small">+ proj + L2</text>
+          <rect class="box" x="0" y="200" width="120" height="48" rx="10"/><text x="60" y="222" text-anchor="middle" class="small">"rain falls on</text><text x="60" y="238" text-anchor="middle" class="small">a metal roof"</text>
+          <path class="arrow" d="M120,224 L130,224"/>
+          <rect class="pre" x="132" y="180" width="170" height="88" rx="10"/><text x="217" y="218" text-anchor="middle" font-weight="600">tiny-bert</text><text x="217" y="238" text-anchor="middle" class="small">text tower</text>
+          <path class="arrow" d="M302,224 L336,224"/>
+          <rect class="new" x="338" y="198" width="110" height="52" rx="10"/><text x="393" y="220" text-anchor="middle" class="small">mean pool</text><text x="393" y="237" text-anchor="middle" class="small">+ proj + L2</text>
+          <text x="230" y="292" text-anchor="middle" class="tiny">mel features in plain torch; long sounds = mean of 10 s windows</text>
+        </svg>
+      </div>
+    </div>
+
+    <div class="figure">
+      <svg viewBox="0 0 960 260" role="img" aria-label="Contrastive loss: a matrix of similarities where the diagonal holds the right pairs">
+        <text x="0" y="18" font-weight="700">The loss: find your partner in the batch</text>
+        <g id="matrix" transform="translate(150,40)"></g>
+        <text x="130" y="140" text-anchor="end" class="small">queries /</text><text x="130" y="157" text-anchor="end" class="small">captions</text>
+        <text x="270" y="252" text-anchor="middle" class="small">passages / images / sounds (+ hard negatives)</text>
+        <text x="520" y="70" class="small">logits[i, j] = (a<tspan baseline-shift="sub" font-size="9">i</tspan> · b<tspan baseline-shift="sub" font-size="9">j</tspan>) / temperature</text>
+        <text x="520" y="100" class="small">loss = cross-entropy on every row (and every column):</text>
+        <text x="520" y="120" class="small">row i must pick column i, the right pair.</text>
+        <text x="520" y="150" class="small">Every other item of the batch is a free negative;</text>
+        <text x="520" y="170" class="small">a second copy of the same passage / image is masked out.</text>
+        <text x="520" y="200" class="small">Temperature learned, starts at 0.05 (text) / 0.07.</text>
+      </svg>
+    </div>
+  </section>
+
+  <section id="data">
+    <h2>Training data</h2>
+    <div class="table-wrap"><table>
+      <tr><th>Model</th><th>Train on</th><th>Size</th><th>Tested on (never trained on)</th></tr>
+      <tr><td>Text</td><td>MS MARCO triplets with a BM25 hard negative (<code>sentence-transformers/msmarco-bm25</code>) + SQuAD v1.1 questions → paragraph, another paragraph of the same article as hard negative</td><td>502k + 86k triplets</td><td>SQuAD dev (2,067 paragraphs), MS MARCO v1.1 dev subset (2,000 queries, 16k passages), SciFact (out of domain)</td></tr>
+      <tr><td>Image</td><td>Flickr30k, Karpathy split, images at 96 px</td><td>29k images, 145k captions</td><td>Flickr30k test: 1,000 images, 5,000 captions</td></tr>
+      <tr><td>Audio</td><td>Clotho v2 development split (<code>CLAPv2/Clotho</code>), 16 kHz log-mel</td><td>3.8k clips, ~19k captions</td><td>Clotho test (1,045 clips); ESC-50 zero-shot (2,000 clips, 50 classes)</td></tr>
+    </table></div>
+  </section>
+
+  <section id="results">
+    <h2>Benchmark</h2>
+    <p class="muted" id="results-note">Every number below was measured by <code>scripts/evaluate_all.py</code> on data never used for training.</p>
+    <div id="tables"></div>
+    <div class="plots">
+      <img class="plot" src="assets/plots/text.png" alt="Text retrieval: Recall and nDCG on SQuAD dev, MS MARCO dev and SciFact for every model and baseline">
+      <img class="plot" src="assets/plots/image.png" alt="Flickr30k test recall, text to image and image to text">
+      <img class="plot" src="assets/plots/audio.png" alt="Clotho test recall and ESC-50 zero-shot results">
+      <img class="plot" src="assets/plots/training.png" alt="Training loss and validation score, with and without tiny-bert pre-training">
+    </div>
+  </section>
+
+  <section id="use">
+    <h2>Use it</h2>
+<pre>git clone https://github.com/benisalla/tiny-embedder && cd tiny-embedder
+uv venv --python 3.13 .venv && uv pip install -e ".[data,bench,test]"
+python scripts/prepare_data.py                       # datasets -> data/
+python scripts/train.py --modality text              # or image / audio
+python scripts/evaluate_all.py                       # -> docs/assets/results.json</pre>
+<pre>from tiny_embedder import TextEmbedder, ImageEmbedder, AudioEmbedder
+
+te = TextEmbedder.load("checkpoints/text.pt")
+q = te.encode(["who wrote hamlet?"])                  # (1, 256) float32, L2-normalised
+d = te.encode(["Hamlet is a tragedy by Shakespeare."])
+q @ d.T                                               # cosine similarity
+
+ie = ImageEmbedder.load("checkpoints/image.pt")
+ie.encode_images(["dog.jpg"]) @ ie.encode_texts(["a dog on the beach"]).T
+
+ae = AudioEmbedder.load("checkpoints/audio.pt")
+ae.encode_audio(["rain.wav"]) @ ae.encode_texts(["rain on a roof"]).T</pre>
+  </section>
+
+  <section>
+    <h2>Family</h2>
+    <p><a href="https://github.com/benisalla/tiny-bert">tiny-bert</a> (encoder + tokenizer) ·
+      <strong>tiny-embedder</strong> ·
+      <a href="https://github.com/benisalla/tiny-reranker">tiny-reranker</a> ·
+      <a href="https://github.com/benisalla/tiny-nn-search">tiny-nn-search</a> ·
+      <a href="https://github.com/benisalla/tiny-rag">tiny-rag</a></p>
+  </section>
+
+  <footer>tiny-embedder · a learning project · data: MS MARCO, SQuAD (CC BY-SA 4.0), SciFact (CC BY-NC 2.0), Flickr30k, Clotho (Tampere University licence), ESC-50 (CC BY-NC 3.0)</footer>
+</main>
+
+<script id="results-data" type="application/json">{}</script>
+<script>
+const $ = (id) => document.getElementById(id);
+const R = JSON.parse($("results-data").textContent || "{}");
+const pct = (v) => v == null ? "–" : (100 * v).toFixed(1);
+const OURS = new Set(["text", "image", "audio"]);
+
+// theme toggle: follows the system until clicked
+(() => {
+  const btn = $("theme"), root = document.documentElement;
+  const dark = () => root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  const label = () => (btn.textContent = dark() ? "light" : "dark");
+  btn.onclick = () => { root.dataset.theme = dark() ? "light" : "dark"; label(); };
+  label();
+})();
+
+// the loss matrix: diagonal = the right pairs, shaded = a masked duplicate
+(() => {
+  const g = $("matrix"), n = 6, s = 30, NS = "http://www.w3.org/2000/svg";
+  for (let i = 0; i < n; i++) for (let j = 0; j < n + 2; j++) {
+    const r = document.createElementNS(NS, "rect");
+    r.setAttribute("x", j * s + (j >= n ? 10 : 0)); r.setAttribute("y", i * s);
+    r.setAttribute("width", s - 3); r.setAttribute("height", s - 3); r.setAttribute("rx", 4);
+    const diag = i === j, masked = (i === 1 && j === 3) || (i === 3 && j === 1);
+    r.setAttribute("fill", diag ? "var(--good)" : masked ? "var(--line)" : j >= n ? "var(--orange)" : "var(--blue)");
+    r.setAttribute("opacity", diag ? 0.9 : masked ? 1 : 0.12 + 0.18 * ((i * 7 + j * 3) % 4) / 3);
+    g.appendChild(r);
+  }
+})();
+
+function table(title, cols, rows, note) {
+  const best = cols.map((c) => Math.max(...rows.filter((r) => r.key !== "minilm").map((r) => r[c] ?? -1)));
+  let h = `<h3 style="margin-top:28px">${title}</h3>` + (note ? `<p class="muted" style="margin:0">${note}</p>` : "");
+  h += `<div class="table-wrap"><table><tr><th>Model</th>${cols.map((c) => `<th class="num">${c}</th>`).join("")}</tr>`;
+  for (const r of rows) {
+    h += `<tr class="${OURS.has(r.key) ? "ours" : ""}"><td>${r.label}</td>` +
+      cols.map((c, k) => `<td class="num ${r[c] === best[k] && r.key !== "chance" ? "best" : ""}">${pct(r[c])}</td>`).join("") + "</tr>";
+  }
+  return h + "</table></div>";
+}
+const rowsOf = (models, order) => order.filter((k) => models[k]).map((k) => ({ key: k, ...models[k] }));
+
+(() => {
+  let h = "";
+  const T = R.text || {};
+  const NAMES = { squad_dev: "SQuAD dev: question → paragraph", msmarco_dev: "MS MARCO dev subset", scifact: "SciFact (out of domain)" };
+  for (const s of ["squad_dev", "msmarco_dev", "scifact"]) if (T[s])
+    h += table(NAMES[s], ["R@1", "R@5", "R@10", "R@100", "MRR@10", "nDCG@10"],
+      rowsOf(T[s].models, ["text", "text_scratch", "tiny_bert_raw", "bm25", "minilm"]),
+      `${T[s].n_queries.toLocaleString()} queries, ${T[s].n_docs.toLocaleString()} documents · numbers in %`);
+  const cm = ["text->R@1", "text->R@5", "text->R@10", "->text R@1", "->text R@5", "->text R@10"];
+  const I = (R.image || {}).flickr30k_test;
+  if (I) h += table("Flickr30k test: text → image and image → text", cm, rowsOf(I.models, ["image", "image_scratch", "untrained", "chance"]),
+    `${I.n_items} images, ${I.n_captions} captions · numbers in %`);
+  const A = R.audio || {};
+  if (A.clotho_test) h += table("Clotho test: text → audio and audio → text", cm, rowsOf(A.clotho_test.models, ["audio", "audio_scratch", "untrained", "chance"]),
+    `${A.clotho_test.n_items} clips, ${A.clotho_test.n_captions} captions · numbers in %`);
+  if (A.esc50) h += table("ESC-50: zero-shot classification and class retrieval", ["zero_shot_acc", "mAP", "P@10"],
+    rowsOf(A.esc50.models, ["audio", "audio_scratch", "mel_stats", "untrained", "chance"]), "never trained on · numbers in %");
+  if (h) $("tables").innerHTML = h;
+  const stat = { text: T.squad_dev && `SQuAD dev R@10 ${pct(T.squad_dev.models.text?.["R@10"])}%`,
+    image: I && `Flickr30k text→image R@10 ${pct(I.models.image?.["text->R@10"])}%`,
+    audio: A.clotho_test && `Clotho text→audio R@10 ${pct(A.clotho_test.models.audio?.["text->R@10"])}%` };
+  document.querySelectorAll("[data-stat]").forEach((el) => (el.textContent = stat[el.dataset.stat] || ""));
+})();
+</script>
+</body>
+</html>

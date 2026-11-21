@@ -61,10 +61,10 @@ def main(argv=None):
 
     if modality == "text":
         lens = dict(query_max_len=cfg.query_max_len, doc_max_len=mcfg.text_max_len)
-        train_data = TextTriplets(load_jsonl(os.path.join(data_dir, "train.jsonl")), tokenizer, cache("train"),
-                                  mix={"squad": cfg.squad_frac}, **lens)
-        vals = {s: TextTriplets(load_jsonl(os.path.join(data_dir, f"val_{s}.jsonl")), tokenizer, cache(f"val_{s}"),
-                                **lens) for s in ("msmarco", "squad")}
+        train_data = TextTriplets.from_jsonl(os.path.join(data_dir, "train.jsonl"), tokenizer, cache("train"),
+                                             mix={"squad": cfg.squad_frac}, **lens)
+        vals = {s: TextTriplets.from_jsonl(os.path.join(data_dir, f"val_{s}.jsonl"), tokenizer, cache(f"val_{s}"),
+                                           **lens) for s in ("msmarco", "squad")}
         val_all = TextTriplets(load_jsonl(os.path.join(data_dir, "val_msmarco.jsonl"))
                                + load_jsonl(os.path.join(data_dir, "val_squad.jsonl")), tokenizer, cache("val"), **lens)
         hn = cfg.hard_negatives
