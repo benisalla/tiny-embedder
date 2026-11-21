@@ -24,7 +24,6 @@ from types import SimpleNamespace
 
 import numpy as np
 import torch
-from torch.nn import functional as F
 
 from tiny_bert import load_checkpoint as load_bert
 from tiny_embedder.api import encode_mels, encode_texts

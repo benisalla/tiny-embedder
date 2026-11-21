@@ -2,7 +2,7 @@
 # The benchmark: each embedder trained alone, with and without tiny-bert pre-training, then everything tested.
 #
 #   bash scripts/benchmark.sh              # ~5 GPU hours; every job waits for the shared ~/personal/gpu_slot.py slot
-#   QUICK=1 bash scripts/benchmark.sh      # 20 small steps per run on the CPU, in /tmp: checks it all works
+#   QUICK=1 bash scripts/benchmark.sh      # CPU only, 20 small steps per run + evaluation, in /tmp: checks it all works
 #
 # The main runs wait for tiny-bert's final checkpoint (pretrain.DONE); each one writes checkpoints/<name>.DONE.
 #
@@ -19,9 +19,9 @@ export PYTHONUNBUFFERED=1
 
 if [ "${QUICK:-0}" = "1" ]; then
     OUT=/tmp/tiny-embedder-quick; CKPT=$OUT/checkpoints; LOGS=$OUT/logs; SITE=$OUT/docs; SLOT=""
-    TEXT_STEPS=20; IMAGE_STEPS=20; AUDIO_STEPS=20; EVAL_EVERY=10; EXTRA="--device cpu --batch_size 16 --eval_iters 2"
+    TEXT_STEPS=20; IMAGE_STEPS=20; AUDIO_STEPS=20; EVAL_EVERY=10; EXTRA="--device cpu --batch_size 16 --eval_iters 2"; EVAL_EXTRA="--device cpu"
 else
-    EXTRA=""
+    EXTRA=""; EVAL_EXTRA=""
     CKPT=checkpoints; LOGS=logs; SITE=docs
     TEXT_STEPS=${TEXT_STEPS:-6000}; IMAGE_STEPS=${IMAGE_STEPS:-10000}; AUDIO_STEPS=${AUDIO_STEPS:-6000}; EVAL_EVERY=500
 fi
@@ -57,7 +57,7 @@ run image_scratch image $IMAGE_STEPS --bert_init false
 run audio_scratch audio $AUDIO_STEPS --bert_init false
 
 stage "test every model on the same data"
-$SLOT $PY scripts/evaluate_all.py --ckpt_dir "$CKPT" --bert_ckpt "$BERT" --out "$SITE/assets/results.json" ${MINILM:+--minilm} \
+$SLOT $PY scripts/evaluate_all.py --ckpt_dir "$CKPT" --bert_ckpt "$BERT" --out "$SITE/assets/results.json" ${MINILM:+--minilm} $EVAL_EXTRA \
     > "$LOGS/evaluate_all.log" 2>&1
 $PY scripts/plot_metrics.py --ckpt_dir "$CKPT" --results "$SITE/assets/results.json" --out "$SITE/assets/plots" --page "$SITE/index.html" --readme "$SITE/../README.md"
 stage "done"

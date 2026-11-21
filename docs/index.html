@@ -43,6 +43,8 @@
   .card .stat { font-size: 0.9rem; color: var(--muted); }
   .figure { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin: 16px 0; }
   .figure svg { width: 100%; height: auto; display: block; }
+  .figure.wide { overflow-x: auto; }
+  .figure.wide svg { min-width: 620px; }
   .figure .cap { font-size: 0.9rem; color: var(--muted); margin-top: 8px; }
   svg text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; fill: var(--ink); }
   svg .box { fill: var(--bg); stroke: var(--line); stroke-width: 1.5; }
@@ -79,13 +81,13 @@
 
   <section class="hero">
     <h1>Text, images and sounds as <em>vectors</em>.</h1>
-    <p class="lead">Three small embedding models trained from scratch in PyTorch on one Mac. Each one turns its input
+    <p class="lead">Three small embedding models built from scratch in PyTorch, to train on one Mac. Each one turns its input
       into a 256-number vector, so similar things end up close together. Every text tower starts from
       <a href="https://github.com/benisalla/tiny-bert">tiny-bert</a>.</p>
     <div class="cards" id="cards">
-      <div class="card"><div class="name">Text</div><p>Queries and passages in one space. Bi-encoder trained on MS MARCO and SQuAD with in-batch and hard negatives.</p><div class="stat" data-stat="text"></div></div>
-      <div class="card"><div class="name">Image</div><p>Images and captions in one space (CLIP-style). A tiny ViT next to tiny-bert, trained on Flickr30k.</p><div class="stat" data-stat="image"></div></div>
-      <div class="card"><div class="name">Audio</div><p>Sounds and captions in one space (CLAP-style). A tiny transformer on log-mel patches, trained on Clotho.</p><div class="stat" data-stat="audio"></div></div>
+      <div class="card"><div class="name">Text</div><p>Queries and passages in one space. Bi-encoder for MS MARCO and SQuAD with in-batch and hard negatives.</p><div class="stat" data-stat="text"></div></div>
+      <div class="card"><div class="name">Image</div><p>Images and captions in one space (CLIP-style). A tiny ViT next to tiny-bert, for Flickr30k.</p><div class="stat" data-stat="image"></div></div>
+      <div class="card"><div class="name">Audio</div><p>Sounds and captions in one space (CLAP-style). A tiny transformer on log-mel patches, for Clotho.</p><div class="stat" data-stat="audio"></div></div>
     </div>
   </section>
 
@@ -93,7 +95,7 @@
     <h2>The models</h2>
     <div class="legend"><span style="--c: var(--accent)">starts from tiny-bert (pre-trained)</span><span style="--c: var(--blue)">new, random at the start</span></div>
 
-    <div class="figure">
+    <div class="figure wide">
       <svg viewBox="0 0 960 230" role="img" aria-label="Text embedder: query and passage go through the same tiny-bert tower">
         <defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>
         <text x="0" y="18" font-weight="700">Text embedder (bi-encoder)</text>
@@ -154,7 +156,7 @@
       </div>
     </div>
 
-    <div class="figure">
+    <div class="figure wide">
       <svg viewBox="0 0 960 260" role="img" aria-label="Contrastive loss: a matrix of similarities where the diagonal holds the right pairs">
         <text x="0" y="18" font-weight="700">The loss: find your partner in the batch</text>
         <g id="matrix" transform="translate(150,40)"></g>
@@ -174,21 +176,33 @@
     <h2>Training data</h2>
     <div class="table-wrap"><table>
       <tr><th>Model</th><th>Train on</th><th>Size</th><th>Tested on (never trained on)</th></tr>
-      <tr><td>Text</td><td>MS MARCO triplets with a BM25 hard negative (<code>sentence-transformers/msmarco-bm25</code>) + SQuAD v1.1 questions → paragraph, another paragraph of the same article as hard negative</td><td>502k + 86k triplets</td><td>SQuAD dev (2,067 paragraphs), MS MARCO v1.1 dev subset (2,000 queries, 16k passages), SciFact (out of domain)</td></tr>
+      <tr><td>Text</td><td>MS MARCO triplets with a BM25 hard negative (<code>sentence-transformers/msmarco-bm25</code>) + SQuAD v1.1 questions → paragraph, another paragraph of the same article as hard negative</td><td>500k + 86k triplets</td><td>SQuAD dev (2,067 paragraphs), MS MARCO v1.1 dev subset (2,000 queries, 16k passages), SciFact (out of domain)</td></tr>
       <tr><td>Image</td><td>Flickr30k, Karpathy split, images at 96 px</td><td>29k images, 145k captions</td><td>Flickr30k test: 1,000 images, 5,000 captions</td></tr>
-      <tr><td>Audio</td><td>Clotho v2 development split (<code>CLAPv2/Clotho</code>), 16 kHz log-mel</td><td>3.8k clips, ~19k captions</td><td>Clotho test (1,045 clips); ESC-50 zero-shot (2,000 clips, 50 classes)</td></tr>
+      <tr><td>Audio</td><td>Clotho v2 development split (<code>CLAPv2/Clotho</code>), 16 kHz log-mel</td><td>3,839 clips, 19,021 captions</td><td>Clotho test (1,045 clips); ESC-50 zero-shot (2,000 clips, 50 classes)</td></tr>
     </table></div>
   </section>
 
   <section id="results">
     <h2>Benchmark</h2>
-    <p class="muted" id="results-note">Every number below was measured by <code>scripts/evaluate_all.py</code> on data never used for training.</p>
+    <p id="results-note"><strong>Pending full training.</strong> The models are built and tested but not trained yet;
+      <code>bash scripts/benchmark.sh</code> measures everything on data never used for training and fills this section.</p>
     <div id="tables"></div>
+    <div id="sanity">
+      <h3 style="margin-top:28px">Sanity check only</h3>
+      <p class="muted" style="margin:0">Tiny towers overfit one batch of 16 real pairs on the CPU in about a second
+        (<code>scripts/sanity_check.py</code>). It shows the pipeline learns, not that the models are good.</p>
+      <div class="table-wrap"><table>
+        <tr><th>Model</th><th class="num">loss before</th><th class="num">R@1 before</th><th class="num">loss after 150 steps</th><th class="num">R@1 after</th><th class="num">chance</th></tr>
+        <tr><td>text · SQuAD val</td><td class="num">3.637</td><td class="num">0.12 / 0.06</td><td class="num">0.0000</td><td class="num">1.00 / 1.00</td><td class="num">0.06</td></tr>
+        <tr><td>image · Flickr30k val</td><td class="num">3.696</td><td class="num">0.12 / 0.00</td><td class="num">0.0003</td><td class="num">1.00 / 1.00</td><td class="num">0.06</td></tr>
+        <tr><td>audio · Clotho val</td><td class="num">3.473</td><td class="num">0.12 / 0.00</td><td class="num">0.0003</td><td class="num">1.00 / 1.00</td><td class="num">0.06</td></tr>
+      </table></div>
+    </div>
     <div class="plots">
-      <img class="plot" src="assets/plots/text.png" alt="Text retrieval: Recall and nDCG on SQuAD dev, MS MARCO dev and SciFact for every model and baseline">
-      <img class="plot" src="assets/plots/image.png" alt="Flickr30k test recall, text to image and image to text">
-      <img class="plot" src="assets/plots/audio.png" alt="Clotho test recall and ESC-50 zero-shot results">
-      <img class="plot" src="assets/plots/training.png" alt="Training loss and validation score, with and without tiny-bert pre-training">
+      <img class="plot" onerror="this.remove()" src="assets/plots/text.png" alt="Text retrieval: Recall and nDCG on SQuAD dev, MS MARCO dev and SciFact for every model and baseline">
+      <img class="plot" onerror="this.remove()" src="assets/plots/image.png" alt="Flickr30k test recall, text to image and image to text">
+      <img class="plot" onerror="this.remove()" src="assets/plots/audio.png" alt="Clotho test recall and ESC-50 zero-shot results">
+      <img class="plot" onerror="this.remove()" src="assets/plots/training.png" alt="Training loss and validation score, with and without tiny-bert pre-training">
     </div>
   </section>
 
@@ -284,11 +298,11 @@ const rowsOf = (models, order) => order.filter((k) => models[k]).map((k) => ({ k
     `${A.clotho_test.n_items} clips, ${A.clotho_test.n_captions} captions · numbers in %`);
   if (A.esc50) h += table("ESC-50: zero-shot classification and class retrieval", ["zero_shot_acc", "mAP", "P@10"],
     rowsOf(A.esc50.models, ["audio", "audio_scratch", "mel_stats", "untrained", "chance"]), "never trained on · numbers in %");
-  if (h) $("tables").innerHTML = h;
+  if (h) { $("tables").innerHTML = h; $("results-note").innerHTML = 'Every number below was measured by <code>scripts/evaluate_all.py</code> on data never used for training.'; }
   const stat = { text: T.squad_dev && `SQuAD dev R@10 ${pct(T.squad_dev.models.text?.["R@10"])}%`,
     image: I && `Flickr30k text→image R@10 ${pct(I.models.image?.["text->R@10"])}%`,
     audio: A.clotho_test && `Clotho text→audio R@10 ${pct(A.clotho_test.models.audio?.["text->R@10"])}%` };
-  document.querySelectorAll("[data-stat]").forEach((el) => (el.textContent = stat[el.dataset.stat] || ""));
+  document.querySelectorAll("[data-stat]").forEach((el) => (el.textContent = stat[el.dataset.stat] || "results pending full training"));
 })();
 </script>
 </body>

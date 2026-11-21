@@ -9,8 +9,23 @@ vector. Project page: [`docs/index.html`](docs/index.html).
 ## Results
 
 <!-- RESULTS -->
-_Not measured yet: run `bash scripts/benchmark.sh`._
+**Pending full training.** No benchmark numbers yet: the models are built and tested but not trained.
+`bash scripts/benchmark.sh` trains the 6 runs, measures everything and writes the tables here.
+
+Planned: text on SQuAD dev / MS MARCO dev subset / SciFact (Recall@1/5/10/100, MRR@10, nDCG@10) vs BM25, the same
+model without pre-training, raw tiny-bert, and all-MiniLM-L6-v2 as a bigger reference; image on Flickr30k test and
+audio on Clotho test (Recall@1/5/10 both ways) vs chance, untrained and no-pre-training; ESC-50 zero-shot accuracy,
+mAP and P@10 vs log-mel statistics + cosine.
 <!-- /RESULTS -->
+
+**Sanity check only** (`python scripts/sanity_check.py`, CPU, ~1 s each): tiny towers overfit one batch of 16 real
+pairs from the validation data. This proves the pipeline learns, not that the models are good.
+
+| | before: loss / R@1 (q→d, d→q) | after 150 steps: loss / R@1 | chance R@1 |
+|---|---|---|---|
+| text (SQuAD val) | 3.637 / 0.12, 0.06 | 0.0000 / 1.00, 1.00 | 0.06 |
+| image (Flickr30k val) | 3.696 / 0.12, 0.00 | 0.0003 / 1.00, 1.00 | 0.06 |
+| audio (Clotho val) | 3.473 / 0.12, 0.00 | 0.0003 / 1.00, 1.00 | 0.06 |
 
 ## Quick start
 
@@ -21,7 +36,12 @@ python scripts/prepare_data.py                      # datasets -> data/ (~15 GB 
 python scripts/train.py --modality text             # text | image | audio -> checkpoints/<modality>.pt
 python scripts/evaluate_all.py                      # -> docs/assets/results.json
 bash scripts/benchmark.sh                           # everything: 6 runs, evaluation, plots
+QUICK=1 bash scripts/benchmark.sh                   # the same, 20 CPU steps per run, in /tmp
+python scripts/sanity_check.py                      # CPU, seconds: each model overfits a small batch
 ```
+
+`benchmark.sh` waits for tiny-bert's final checkpoint (`pretrain.DONE`), runs every job through
+`~/personal/gpu_slot.py` and writes `checkpoints/<name>.DONE` after each run (`text.DONE`, `image.DONE`, `audio.DONE`).
 
 Every field of `ModelConfig` / `TrainConfig` (`tiny_embedder/config.py`) is a flag: `--max_iters 2000`,
 `--proj_dim 128`, `--bert_init false` (no pre-training), `--bert_ckpt path/to/pretrain.pt`...
@@ -47,6 +67,18 @@ All methods return float32, L2-normalised numpy arrays (`a @ b.T` = cosine simil
 self-contained (weights, config, tiny-bert config and tokenizer); `tiny_embedder.load_checkpoint(path)` gives the
 raw `nn.Module`.
 
+## Data
+
+| | Train | Test (never trained on) |
+|---|---|---|
+| text | MS MARCO triplets with a BM25 hard negative (`sentence-transformers/msmarco-bm25`, `triplet`), 499,605 rows; SQuAD v1.1 train, 85,874 question → paragraph pairs, hard negative = another paragraph of the same article | SQuAD dev (10,570 questions, 2,067 paragraphs); MS MARCO v1.1 dev subset (2,000 queries, 16,213 passages); BeIR SciFact (300 claims, 5,183 abstracts) |
+| image | Flickr30k (`nlphuji/flickr30k`), Karpathy split: 29,000 images, 145,000 captions, stored at 108 px, seen at 96 px | Flickr30k test: 1,000 images, 5,000 captions |
+| audio | Clotho v2 (`CLAPv2/Clotho`): 3,839 clips, 19,021 captions, 16 kHz 64-band log-mel | Clotho test: 1,045 clips, 5,210 captions; ESC-50 (`ashraq/esc50`): 2,000 clips, 50 classes, zero-shot |
+
+MS MARCO triplets whose query or passage is in the dev subset are removed (2,326 rows: v1.1 dev queries are also
+in the v2.1 training set). `CLAPv2/Clotho` stores the 5 captions of a clip joined in one string; they are split back
+at sentence starts (`prepare_data.split_captions`), giving ~5 per clip.
+
 ## Project structure
 
 ```
@@ -63,7 +95,7 @@ tiny_embedder/
   api.py          TextEmbedder, ImageEmbedder, AudioEmbedder
   checkpoint.py   save / load
 scripts/
-  prepare_data.py  train.py  evaluate_all.py  plot_metrics.py  benchmark.sh
+  prepare_data.py  train.py  sanity_check.py  evaluate_all.py  plot_metrics.py  benchmark.sh
 tests/
 docs/index.html   project page;  docs/assets/  results.json + plots
 ```
@@ -75,7 +107,7 @@ docs/index.html   project page;  docs/assets/  results.json + plots
 ```
 
 Shapes, normalisation, loss sanity, padding invariance, save / load, overfitting a tiny batch, resampling and
-mel features, metrics, BM25, and two steps of `scripts/train.py` for each modality.
+mel features, metrics, BM25, two steps of `scripts/train.py` for each modality, and `scripts/sanity_check.py`.
 
 ## Family
 

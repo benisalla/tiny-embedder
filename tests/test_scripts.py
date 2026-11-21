@@ -41,3 +41,12 @@ def test_train_script_runs_all_modalities(bert_ckpt, tokenizer, tmp_path):
     for m in ("text", "image", "audio"):
         train.main(["--modality", m] + common + extra[m])
         assert (tmp_path / "ck" / f"{m}.pt").exists()
+
+
+def test_sanity_check_script(bert_ckpt, tmp_path):
+    """scripts/sanity_check.py on random data (no data dir): every modality overfits its batch."""
+    sanity = load_script("sanity_check")
+    out = tmp_path / "sanity.json"
+    sanity.main(["--bert_ckpt", bert_ckpt, "--data_dir", str(tmp_path / "none"), "--batch", "8", "--steps", "120",
+                 "--out", str(out)])
+    assert all(r["ok"] for r in json.load(open(out)))

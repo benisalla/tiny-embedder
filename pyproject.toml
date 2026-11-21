@@ -15,6 +15,7 @@ dependencies = [
 [project.optional-dependencies]
 data = ["datasets", "pyarrow", "huggingface_hub"]  # scripts/prepare_data.py
 bench = ["matplotlib"]  # plots
+ref = ["sentence-transformers"]  # evaluate_all.py --minilm: all-MiniLM-L6-v2 as a reference
 test = ["pytest>=8"]
 
 [build-system]
