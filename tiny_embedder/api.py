@@ -83,11 +83,19 @@ def model_dim(model):
 
 
 def to_uint8_image(image, size):
-    """A path, a PIL image or an (H, W, 3) array -> (size, size, 3) uint8: shorter side to 108/96 * size, center crop."""
+    """
+    A path, a PIL image or an (H, W, 3) array (uint8 0-255, or float 0-1) -> (size, size, 3) uint8:
+    shorter side to 108/96 * size, center crop.
+    """
+    import os
+
     from PIL import Image
-    if isinstance(image, str):
+    if isinstance(image, (str, os.PathLike)):
         image = Image.open(image)
     if isinstance(image, np.ndarray):
+        if image.dtype != np.uint8:  # float pictures are 0-1 (0-255 also accepted)
+            image = image * 255.0 if image.max() <= 1.0 else image
+            image = np.clip(np.rint(image), 0, 255)
         image = Image.fromarray(image.astype(np.uint8))
     image = image.convert("RGB")
     short = round(size * STORED_IMAGE_SIZE / 96)

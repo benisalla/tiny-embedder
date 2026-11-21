@@ -124,3 +124,27 @@ def test_clip_overfits_tiny_batch(make_model):
         _, loss = model(images, idx)
         opt.zero_grad(); loss.backward(); opt.step()
     assert loss.item() < 0.1
+
+
+def test_family_engines_from_model_store(make_model, tmp_path, monkeypatch):
+    """tiny-nn-search builds text / image / audio engines from the models in the store (cross-modal queries)."""
+    family = pytest.importorskip("tiny_nn_search.family")
+    store = tmp_path / "store"
+    (store / "tiny-embedder").mkdir(parents=True)
+    for modality in ("text", "image", "audio"):
+        model, tok = make_model(modality)
+        save_checkpoint(store / "tiny-embedder" / f"{modality}.pt", model, tok)
+    monkeypatch.setenv("TINY_MODELS", str(store))
+
+    texts = family.text_engine(device="cpu")
+    texts.add_texts(["a dog barks in the garden", "rain falls on the roof", "the cat sleeps"])
+    assert len(texts.search("a dog barks in the garden", k=2, mode="hybrid")) == 2
+
+    images = family.image_engine(device="cpu")
+    pics = [np.random.randint(0, 255, (40, 60, 3), dtype=np.uint8) for _ in range(4)]
+    images.add(pics)
+    assert len(images.search("a dog on the beach", k=3)) == 3  # text -> image
+
+    sounds = family.audio_engine(device="cpu")
+    sounds.add([(np.random.randn(16000).astype(np.float32), 16000) for _ in range(3)])
+    assert len(sounds.search("rain on a window", k=2)) == 2  # text -> audio
