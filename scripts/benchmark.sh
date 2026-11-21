@@ -8,6 +8,8 @@
 #   TEXT_STEPS=4000 IMAGE_STEPS=8000 bash scripts/benchmark.sh   # fewer steps
 #
 # The main runs wait for tiny-bert's final checkpoint (pretrain.DONE); each one writes checkpoints/<name>.DONE.
+# NO_BERT=1: tiny-bert is not trained yet: text, image, audio only, text tower random (tiny-bert's tokenizer), no wait,
+# no *_scratch copies (they would be the same models).
 #
 #   text, text_scratch      bi-encoder on MS MARCO + NQ + GooAQ + SQuAD, text tower from tiny-bert / random
 #   image, image_scratch    CLIP on COCO + Flickr30k + Tiny-ImageNet + CIFAR-100, text tower from tiny-bert / random
@@ -46,26 +48,29 @@ run() {  # run <name> <modality> <steps> [flags...]: train unless the checkpoint
 stage "estimated time"
 $PY scripts/estimate_time.py --ckpt_dir "$CKPT" --steps "$TEXT_STEPS,$IMAGE_STEPS,$AUDIO_STEPS"
 
-if [ "${QUICK:-0}" != "1" ]; then
+INIT=""; [ "${NO_BERT:-0}" = "1" ] && INIT="--bert_init false"
+if [ "${QUICK:-0}" != "1" ] && [ "${NO_BERT:-0}" != "1" ]; then
     stage "waiting for tiny-bert's final checkpoint (${BERT%.pt}.DONE)"
     until [ -f "${BERT%.pt}.DONE" ]; do sleep 60; done
 fi
 
 stage "text embedder (tiny-bert init)"
-run text text $TEXT_STEPS
+run text text $TEXT_STEPS $INIT
 
 stage "image embedder (CLIP)"
-run image image $IMAGE_STEPS
+run image image $IMAGE_STEPS $INIT
 
 stage "audio embedder (CLAP)"
 [ -f data/audio/stats.json ] || $SLOT $PY scripts/prepare_data.py --only audio --workers 4 > "$LOGS/prepare_audio.log" 2>&1
 [ -f data/image/cifar10.npy ] || $PY scripts/prepare_data.py --only image_search > "$LOGS/prepare_image_search.log" 2>&1
-run audio audio $AUDIO_STEPS
+run audio audio $AUDIO_STEPS $INIT
 
-stage "the same three without pre-training (text tower random)"
-run text_scratch text $TEXT_STEPS --bert_init false
-run image_scratch image $IMAGE_STEPS --bert_init false
-run audio_scratch audio $AUDIO_STEPS --bert_init false
+if [ "${NO_BERT:-0}" != "1" ]; then
+    stage "the same three without pre-training (text tower random)"
+    run text_scratch text $TEXT_STEPS --bert_init false
+    run image_scratch image $IMAGE_STEPS --bert_init false
+    run audio_scratch audio $AUDIO_STEPS --bert_init false
+fi
 
 stage "test every model on the same data"
 $SLOT $PY scripts/evaluate_all.py --ckpt_dir "$CKPT" --bert_ckpt "$BERT" --out "$SITE/assets/results.json" ${MINILM:+--minilm} $EVAL_EXTRA \
