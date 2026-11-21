@@ -75,13 +75,67 @@
   .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; text-decoration: none; color: var(--ink); }
   .brand img { display: block; width: 32px; height: 32px; }
   .hero-logo { display: block; width: 88px; height: 88px; margin: 8px 0 18px; filter: drop-shadow(0 8px 18px rgb(0 0 0 / .14)); }
+
+  /* examples: real test data, and the model's answers once it is trained (scripts/export_examples.py) */
+  .ex-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 14px; }
+  .ex-tabs button { border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); border-radius: 999px; padding: 6px 14px; cursor: pointer; font: inherit; font-size: 0.9rem; }
+  .ex-tabs button[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .ex-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ex-panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+  .ex-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 16px; margin-bottom: 16px; }
+  .ex-head p { margin: 0; color: var(--ink-2); font-size: 0.93rem; max-width: 700px; }
+  .ex-title { display: flex; gap: 12px; align-items: flex-start; min-width: 0; flex: 1 1 420px; }
+  .ex-title h3 { margin: 0 0 2px; font-size: 1.05rem; }
+  .ex-icon { width: 30px; height: 30px; flex: none; display: block; }
+  .ex-sub { display: flex; align-items: center; gap: 10px; }
+  .ex-sub .ex-icon { width: 26px; height: 26px; }
+  .ex-status { white-space: nowrap; font-size: 0.76rem; border-radius: 999px; padding: 2px 10px; border: 1px solid var(--line); color: var(--muted); }
+  .ex-status.on { color: var(--good); border-color: var(--good); }
+  .ex-panel h4 { margin: 26px 0 12px; font-size: 1rem; }
+  .ex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 14px; }
+  .ex-grid.g2 { grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
+  .ex-grid.g4 { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
+  .ex-item { min-width: 0; margin: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .ex-item > img { width: 100%; aspect-ratio: 1; height: auto; object-fit: cover; border-radius: 8px; display: block; background: var(--line); }
+  .ex-kicker { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+  .ex-text { font-size: 0.9rem; line-height: 1.45; margin: 0; overflow-wrap: anywhere; }
+  .ex-text.q { font-weight: 600; }
+  .ex-passage { font-size: 0.85rem; color: var(--ink-2); line-height: 1.5; margin: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+  .ex-item audio { width: 100%; height: 36px; }
+  .ex-item details { font-size: 0.82rem; color: var(--ink-2); }
+  .ex-item details summary { cursor: pointer; color: var(--muted); }
+  .ex-item details ul { margin: 6px 0 0; padding-left: 18px; }
+  .ex-pending { margin: auto 0 0; border: 1px dashed var(--line); border-radius: 10px; padding: 8px 10px; font-size: 0.8rem; color: var(--muted); line-height: 1.4; }
+  .ex-pending strong { color: var(--ink-2); font-weight: 600; }
+  .ex-results { margin-top: auto; border-top: 1px solid var(--line); padding-top: 8px; min-width: 0; }
+  .ex-results ol { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 5px; font-size: 0.84rem; line-height: 1.4; }
+  .ex-results li { display: grid; grid-template-columns: 1.3em minmax(0, 1fr) auto; gap: 6px; align-items: baseline; overflow-wrap: anywhere; }
+  .ex-results .m { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .ex-results li.yes .m { color: var(--good); font-weight: 700; }
+  .ex-results .s { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.78rem; }
+  .ex-row { display: grid; grid-template-columns: minmax(0, 240px) minmax(0, 1fr); gap: 16px; align-items: start; padding: 16px 0; border-top: 1px solid var(--line); }
+  .ex-row:first-of-type { border-top: 0; padding-top: 0; }
+  .ex-row > div { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .ex-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; }
+  .ex-strip figure { margin: 0; min-width: 0; font-size: 0.75rem; color: var(--ink-2); text-align: center; }
+  .ex-strip img { width: 100%; aspect-ratio: 1; height: auto; object-fit: cover; border-radius: 8px; display: block; border: 2px solid transparent; background: var(--line); }
+  .ex-strip figure.yes img { border-color: var(--good); }
+  .ex-strip figure.no img { border-color: var(--bad); }
+  .ex-strip figure.query img { border-color: var(--accent); }
+  .ex-strip figcaption { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+  .ex-clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 8px; }
+  .ex-clips > div { border: 1px solid var(--line); border-radius: 10px; padding: 8px; font-size: 0.8rem; color: var(--ink-2); min-width: 0; }
+  .ex-clips > div.yes { border-color: var(--good); }
+  .ex-clips audio { display: block; width: 100%; height: 36px; margin-top: 6px; }
+  @media (max-width: 600px) { .ex-row { grid-template-columns: 1fr; } .ex-panel { padding: 14px; } .ex-strip { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 6px; } .ex-grid.pics, .ex-grid.g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .ex-grid.pics .ex-item { padding: 8px; } }
+
 </style>
 </head>
 <body>
 <main>
   <header class="top">
     <a class="brand" href="#"><img src="assets/logo.svg" alt=""><span>tiny-embedder</span></a>
-    <nav><a href="#models">Models</a><a href="#data">Data</a><a href="#results">Results</a><a href="#use">Use it</a><a href="https://github.com/benisalla/tiny-embedder">GitHub</a>
+    <nav><a href="#models">Models</a><a href="#data">Data</a><a href="#examples">Examples</a><a href="#results">Results</a><a href="#use">Use it</a><a href="https://github.com/benisalla/tiny-embedder">GitHub</a>
       <button class="theme" id="theme" type="button">theme</button></nav>
   </header>
 
@@ -187,6 +241,15 @@
       <tr><td>Image</td><td>Flickr30k, Karpathy split, images at 96 px</td><td>29k images, 145k captions</td><td>Flickr30k test: 1,000 images, 5,000 captions; CIFAR-10: 2,000 images, 10 classes (image → image)</td></tr>
       <tr><td>Audio</td><td>Clotho v2 development split (<code>CLAPv2/Clotho</code>), 16 kHz log-mel</td><td>3,839 clips, 19,021 captions</td><td>Clotho test (1,045 clips); ESC-50 (2,000 clips, 50 classes): zero-shot and sound → sound</td></tr>
     </table></div>
+  </section>
+
+  <section id="examples">
+    <h2>Examples</h2>
+    <p class="muted">Real samples of the test sets, never used for training: the pictures, sounds and texts each model has
+      to match. Once a model is trained, its own top results (searched over the whole test set) appear next to them,
+      written by <code>scripts/export_examples.py</code>. Nothing here is picked after looking at results or made up.</p>
+    <div class="ex-tabs" id="ex-tabs" role="tablist" aria-label="Example sets"></div>
+    <div id="ex-panels"><div class="ex-panel"><p class="muted" style="margin:0">Loading examples…</p></div></div>
   </section>
 
   <section id="results">
@@ -313,6 +376,78 @@ const rowsOf = (models, order) => order.filter((k) => models[k]).map((k) => ({ k
     image: I && `Flickr30k text→image R@10 ${pct(I.models.image?.["text->R@10"])}%`,
     audio: A.clotho_test && `Clotho text→audio R@10 ${pct(A.clotho_test.models.audio?.["text->R@10"])}%` };
   document.querySelectorAll("[data-stat]").forEach((el) => (el.textContent = stat[el.dataset.stat] || "results pending full training"));
+})();
+</script>
+
+<script src="assets/examples.js"></script>
+<script>
+// examples: docs/assets/examples.js, written by scripts/export_examples.py (data samples + the model's outputs once trained)
+(() => {
+  const E = window.EXAMPLES, tabs = document.getElementById("ex-tabs"), panels = document.getElementById("ex-panels");
+  if (!E) { panels.innerHTML = '<div class="ex-panel"><p class="muted" style="margin:0">No examples yet: run <code>python scripts/export_examples.py</code>.</p></div>'; return; }
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const n = (v) => Number(v).toLocaleString("en-US");
+  const M = E.models || {};
+  const status = (m) => M[m]
+    ? `<span class="ex-status on">model output · ${esc(M[m].file)}${M[m].steps ? ` · ${n(M[m].steps)} steps` : ""}</span>`
+    : `<span class="ex-status">test data · model not trained yet</span>`;
+  const ICON = { text: "text", image: "image", audio: "audio" };
+  const icon = (m) => `<img class="ex-icon" src="assets/icons/${ICON[m]}.svg" alt="" width="30" height="30">`;
+  const head = (text, m, title) => `<div class="ex-head"><div class="ex-title">${icon(m)}<div><h3>${title}</h3><p>${text}</p></div></div>${status(m)}</div>`;
+  const pending = (what) => `<div class="ex-pending"><strong>Model results appear here after training.</strong> ${what}</div>`;
+  const ranked = (title, hits) => `<div class="ex-results"><div class="ex-kicker">${title}</div><ol>` + hits.map((h, i) =>
+    `<li class="${h.match ? "yes" : ""}"><span class="m" title="${h.match ? "a right answer" : "rank " + (i + 1)}">${h.match ? "✓" : i + 1}</span><span>${esc(h.text)}</span><span class="s">${h.score.toFixed(2)}</span></li>`).join("") + "</ol></div>";
+  const player = (a) => !a ? '<p class="ex-pending">clip not exported (audio not in the local cache)</p>' :
+    `<audio controls preload="none">${a.ogg ? `<source src="${a.ogg}" type="audio/ogg">` : ""}${a.mp3 ? `<source src="${a.mp3}" type="audio/mpeg">` : ""}${a.wav ? `<source src="${a.wav}" type="audio/wav">` : ""}</audio>`;
+  const more = (caps, what = "captions") => caps.length > 1 ? `<details><summary>${caps.length - 1} more ${what}</summary><ul>${caps.slice(1).map((c) => `<li>${esc(c)}</li>`).join("")}</ul></details>` : "";
+  const thumb = (img, label, cls = "", note = label) => `<figure class="${cls}"><img src="${img}" alt="${esc(label)}" loading="lazy" decoding="async" width="96" height="96"><figcaption>${esc(note)}</figcaption></figure>`;
+
+  const IT = E.image_text, II = E.image_image, AU = E.audio, ES = E.esc50, TX = E.text;
+  const sets = [];
+  if (IT) sets.push(["Pictures ↔ captions", () => {
+    let h = head(`The first six of the ${n(IT.n_images)} test pictures, each with its ${IT.items[0].captions.length} captions. Image → text: the model ranks all ${n(IT.n_captions)} captions for each picture.`, "image", "Flickr30k · pictures and captions");
+    h += '<div class="ex-grid pics">' + IT.items.map((it) => `<figure class="ex-item"><img src="${it.img}" alt="${esc(it.captions[0])}" loading="lazy" decoding="async" width="192" height="192">
+      <figcaption><p class="ex-text">“${esc(it.captions[0])}”</p></figcaption>${more(it.captions)}
+      ${it.top ? ranked("model's top-3 captions", it.top) : pending("Its top-3 of the 5,000 captions.")}</figure>`).join("") + "</div>";
+    h += `<h4 class="ex-sub">${icon("text")}Caption → picture</h4>`;
+    h += IT.queries.map((q) => `<div class="ex-row"><div><span class="ex-kicker">caption</span><p class="ex-text q">“${esc(q.query)}”</p></div><div>
+      <div class="ex-strip">${thumb(q.answer, "the right picture", "query", "answer")}${q.top ? q.top.map((t, i) => thumb(t.img, `result ${i + 1}`, t.match ? "yes" : "no", `#${i + 1} · ${t.score.toFixed(2)}`)).join("") : ""}</div>
+      ${q.top ? "" : pending(`Its top-3 of the ${n(IT.n_images)} test pictures, next to the right one.`)}</div></div>`).join("");
+    return h;
+  }]);
+  if (AU || ES) sets.push(["Sounds", () => {
+    let h = "";
+    if (AU) {
+      h += head(`${n(AU.n_clips)} test clips, ${n(AU.n_captions)} captions. Four scenes, the first 6 seconds of each (the model hears the whole clip). Sound → text: the model ranks all ${n(AU.n_captions)} captions.`, "audio", "Clotho · sounds and captions");
+      h += '<div class="ex-grid g2">' + AU.items.map((it) => `<div class="ex-item"><span class="ex-kicker">${it.audio ? it.audio.seconds : ""} s of ${it.full_seconds} s</span>${player(it.audio)}
+        <p class="ex-text">“${esc(it.captions[0])}”</p>${more(it.captions)}
+        ${it.top ? ranked("model's top-3 captions", it.top) : pending("Its top-3 captions, and the top-3 clips for the caption above.")}
+        ${it.top_audio ? `<div class="ex-results"><div class="ex-kicker">top-3 clips for this caption</div><div class="ex-clips">${it.top_audio.map((t, i) => `<div class="${t.match ? "yes" : ""}">${t.match ? "✓ " : `#${i + 1} `}${esc(t.caption)} <span class="muted">${t.score.toFixed(2)}</span>${player(t.audio)}</div>`).join("")}</div></div>` : ""}</div>`).join("") + "</div>";
+    }
+    if (ES) {
+      h += `<h4 class="ex-sub">${icon("audio")}ESC-50 · zero-shot classification (never trained on)</h4><p class="muted" style="margin:-4px 0 12px;font-size:.9rem">The first clip of four of the ${ES.n_classes} classes. The model picks the class whose text “the sound of …” is closest.</p>`;
+      h += '<div class="ex-grid g4">' + ES.items.map((it) => `<div class="ex-item"><span class="ex-kicker">class</span><p class="ex-text q">${esc(it.label)}</p>${player(it.audio)}
+        ${it.top ? ranked("model's top-3 classes", it.top) : pending(`Its top-3 of the ${ES.n_classes} classes.`)}</div>`).join("") + "</div>";
+    }
+    return h;
+  }]);
+  if (TX) sets.push(["Text", () => head("Questions and their right passage, drawn at random from SQuAD dev (2,067 paragraphs) and the MS MARCO dev subset (16,213 passages). The model searches the whole corpus.", "text", "Questions → passages") +
+    '<div class="ex-grid g2">' + TX.items.map((it) => `<div class="ex-item"><span class="ex-kicker">${esc(it.dataset)} · ${n(it.corpus)} passages</span><p class="ex-text q">${esc(it.query)}</p>
+      <div><span class="ex-kicker">right passage</span><p class="ex-passage">${esc(it.answer)}</p></div>
+      ${it.top ? ranked("model's top-3 passages", it.top.map((t) => ({ ...t, text: t.text.length > 140 ? t.text.slice(0, 140) + "…" : t.text }))) : pending("Its top-3 passages of the corpus, with their scores.")}</div>`).join("") + "</div>"]);
+  if (II) sets.push(["Picture → picture", () => head(`${n(II.n_images)} test pictures, 10 classes, never trained on. A query (left) and five other pictures of its class in the data: what a good search should find.`, "image", "CIFAR-10 · picture → picture") +
+    II.items.map((it) => `<div class="ex-row"><div><div class="ex-strip" style="grid-template-columns:minmax(0,110px)">${thumb(it.img, `query: ${it.label}`, "query", `query · ${it.label}`)}</div></div><div>
+      <span class="ex-kicker">same class in the data</span><div class="ex-strip">${it.same_class.map((s) => thumb(s.img, s.label)).join("")}</div>
+      ${it.top ? `<span class="ex-kicker">model's top-5 of the ${n(II.n_images)}</span><div class="ex-strip">${it.top.map((t) => thumb(t.img, t.label, t.match ? "yes" : "no", `${t.label} · ${t.score.toFixed(2)}`)).join("")}</div>` : pending(`Its 5 nearest pictures of the ${n(II.n_images)}, green when of the same class.`)}</div></div>`).join("")]);
+
+  tabs.innerHTML = sets.map(([t], i) => `<button type="button" role="tab" id="ex-tab-${i}" aria-controls="ex-panel-${i}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}">${t}</button>`).join("");
+  panels.innerHTML = sets.map(([, f], i) => `<div class="ex-panel" role="tabpanel" id="ex-panel-${i}" aria-labelledby="ex-tab-${i}"${i ? " hidden" : ""}>${f()}</div>`).join("");
+  const btns = [...tabs.querySelectorAll("button")];
+  const show = (i) => btns.forEach((b, j) => { b.setAttribute("aria-selected", i === j); b.tabIndex = i === j ? 0 : -1; document.getElementById(`ex-panel-${j}`).hidden = i !== j; });
+  btns.forEach((b, i) => { b.onclick = () => show(i); b.onkeydown = (e) => {
+    const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (d) { const k = (i + d + btns.length) % btns.length; show(k); btns[k].focus(); }
+  }; });
 })();
 </script>
 </body>
