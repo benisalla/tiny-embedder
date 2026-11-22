@@ -100,6 +100,7 @@ class TrainConfig:
     lr_decay_iters: int = 8000
     min_lr: float = 2e-5
     max_iters: int = 8000
+    grad_checkpoint: bool = True  # recompute activations in the backward pass: far less GPU memory, ~25% slower
 
     # evaluation / logging / checkpointing
     eval_interval: int = 500

@@ -18,6 +18,7 @@ import sys
 
 import numpy as np
 import torch
+from tiny_bert import set_grad_checkpointing
 
 from tiny_embedder.checkpoint import new_model
 from tiny_embedder.config import ModelConfig, TrainConfig
@@ -51,6 +52,7 @@ def main(argv=None):
     cfg, mcfg = parse_config_args(TrainConfig, ModelConfig, description=__doc__, argv=argv, defaults=DEFAULTS[modality])
     cfg.ckpt_name = cfg.ckpt_name or f"{modality}.pt"
     setup_torch(cfg.seed)
+    set_grad_checkpointing(cfg.grad_checkpoint)
     device = resolve_device(cfg.device)
     data_dir = os.path.join(cfg.data_dir, modality)
     if modality == "audio":  # log-mel normalisation measured on the training clips

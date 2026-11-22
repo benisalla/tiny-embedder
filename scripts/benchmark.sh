@@ -61,6 +61,7 @@ stage "image embedder (CLIP)"
 run image image $IMAGE_STEPS $INIT
 
 stage "audio embedder (CLAP)"
+while [ -f data/audio/.preparing ]; do sleep 60; done  # data prep still converting the audio (it removes this file)
 [ -f data/audio/stats.json ] || $SLOT $PY scripts/prepare_data.py --only audio --workers 4 > "$LOGS/prepare_audio.log" 2>&1
 [ -f data/image/cifar10.npy ] || $PY scripts/prepare_data.py --only image_search > "$LOGS/prepare_image_search.log" 2>&1
 run audio audio $AUDIO_STEPS $INIT

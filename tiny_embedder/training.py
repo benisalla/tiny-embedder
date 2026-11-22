@@ -5,6 +5,7 @@ of CLIP / CLAP learns slower than the new towers), a background thread that prep
 validation measures used to pick the best checkpoint.
 """
 import contextlib
+import gc
 import os
 import queue
 import threading
@@ -53,6 +54,23 @@ class Prefetch:
         return self.q.get()
 
 
+def free_device_cache():
+    gc.collect()
+    if torch.backends.mps.is_available():
+        torch.mps.empty_cache()
+    elif torch.cuda.is_available():
+        torch.cuda.empty_cache()
+
+
+def device_memory_gb():
+    """Memory the GPU driver holds for this process (MPS / CUDA), in GB, else 0."""
+    if torch.backends.mps.is_available():
+        return torch.mps.driver_allocated_memory() / 1e9
+    if torch.cuda.is_available():
+        return torch.cuda.memory_reserved() / 1e9
+    return 0.0
+
+
 def train(model, tokenizer, optimizer, cfg, get_batch_fns, eval_fn=None, ctx=contextlib.nullcontext(), extra=None):
     """
     The optimisation loop (tiny-bert's, see tiny_bert.training.train): gradient accumulation, grad clipping,
@@ -89,6 +107,9 @@ def train(model, tokenizer, optimizer, cfg, get_batch_fns, eval_fn=None, ctx=con
                                 extra={"best_val_loss": best_val_loss, "val": numbers, **(extra or {})})
                 print(f"  kept the model of step {iter_num} (score {score:.4f})", flush=True)
 
+        if iter_num % cfg.eval_interval == 0:
+            free_device_cache()  # give back the evaluation's batches
+
         if iter_num >= cfg.max_iters:
             break
 
@@ -107,7 +128,7 @@ def train(model, tokenizer, optimizer, cfg, get_batch_fns, eval_fn=None, ctx=con
         if iter_num % cfg.log_interval == 0:
             lossf = loss.item() * cfg.grad_accum_steps
             print(f"iter {iter_num}: loss {lossf:.4f}, lr {lr:.2e}, grad norm {grad_norm.item():.2f}, "
-                  f"temperature {1.0 / model.scale.item():.4f}, time {dt * 1000:.2f}ms", flush=True)
+                  f"temperature {1.0 / model.scale.item():.4f}, time {dt * 1000:.2f}ms, mem {device_memory_gb():.1f} GB", flush=True)
             log.write(kind="train", step=iter_num, loss=lossf, lr=lr, grad_norm=grad_norm.item(),
                       temperature=1.0 / model.scale.item(), ms_per_step=dt * 1000)
         iter_num += 1

@@ -10,7 +10,7 @@ from torch.nn import functional as F
 
 from tiny_bert import ModelConfig as BertConfig
 from tiny_bert import TinyBERT
-from tiny_bert.block import EBlock
+from tiny_bert.block import EBlock, run_blocks
 from tiny_bert.norm import build_norm
 
 
@@ -89,8 +89,7 @@ class Encoder(nn.Module):
 
     def forward(self, X, keep):
         X = self.drop(X)
-        for block in self.h:
-            X = block(X, keep)
+        X = run_blocks(self.h, X, keep)
         return F.normalize(self.proj(pool_mean(self.ln_f(X), keep)), dim=-1)
 
 

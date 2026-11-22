@@ -184,7 +184,18 @@ class TokenStore:
     def batch(self, ix, max_len, device):
         """[CLS] text [SEP] for each index, padded: (b, s) long."""
         tok = self.tokenizer
-        return tok.pad([tok.build_input(self[i], None, max_len) for i in ix], device)
+        ids = tok.pad([tok.build_input(self[i], None, max_len) for i in ix])
+        return pad_to_bucket(ids, max_len, tok.pad_id).to(device)
+
+
+def pad_to_bucket(ids, max_len, pad_id, bucket=16):
+    """
+    Pads (b, s) to the next multiple of `bucket` (at most max_len): a handful of shapes instead of one per length,
+    so the MPS / CUDA allocator reuses its blocks instead of caching a new set for every batch (it grew to 11 GB).
+    """
+    s = ids.size(1)
+    target = min(max(s, max_len), -(-s // bucket) * bucket)
+    return F.pad(ids, (0, target - s), value=pad_id) if target > s else ids
 
 
 class TextTriplets:
