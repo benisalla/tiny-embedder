@@ -6,6 +6,8 @@ description = "Small text, image and audio embedding models trained from scratch
 keywords = ["embeddings", "sentence-embeddings", "bi-encoder", "contrastive-learning", "clip", "clap", "multimodal", "image-retrieval", "audio-retrieval", "dense-retrieval", "pytorch", "from-scratch", "vision-transformer"]
 requires-python = ">=3.10"
 dependencies = [
+    "safetensors",      # Hugging Face weights (from_pretrained)
+    "huggingface_hub",  # downloads them
     "tiny-bert @ git+ssh://git@github.com/benisalla/tiny-bert.git",
     "tiny-nn-search @ git+ssh://git@github.com/benisalla/tiny-nn-search.git",  # BM25
     "torch>=2.2",

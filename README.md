@@ -137,6 +137,15 @@ mixture sampler (weights kept, test sets never sampled), prompt templates, the l
 where tiny-nn-search and tiny-rag load them. `RELEASE=1 bash scripts/benchmark.sh` (or
 `python scripts/publish_models.py --release`) also uploads them to this repo's GitHub release `v0.1.0`.
 
+On Hugging Face: [`benisalla/tiny-embedder-text`](https://huggingface.co/benisalla/tiny-embedder-text),
+[`-image`](https://huggingface.co/benisalla/tiny-embedder-image), [`-audio`](https://huggingface.co/benisalla/tiny-embedder-audio)
+(safetensors + model card, written by `python scripts/publish_hf.py`):
+
+```python
+from tiny_embedder import TextEmbedder
+model = TextEmbedder.from_pretrained("benisalla/tiny-embedder-text")
+```
+
 ## Family
 
 - [tiny-bert](https://github.com/benisalla/tiny-bert): the encoder and the byte-level BPE tokenizer

@@ -119,6 +119,14 @@ class _Base:
         model, tokenizer, _ = load_checkpoint(path, device)
         return cls(model, tokenizer, device)
 
+    @classmethod
+    def from_pretrained(cls, name_or_path, device="auto", revision=None):
+        """A Hugging Face Hub repo ("benisalla/tiny-embedder-text") or a folder written by hub.save_pretrained."""
+        from tiny_embedder.hub import load_pretrained
+        device = resolve_device(device)
+        model, tokenizer, _ = load_pretrained(name_or_path, device, revision)
+        return cls(model, tokenizer, device)
+
     def encode_texts(self, texts, batch_size=256, max_len=None):
         """List of strings -> (n, d) float32, L2-normalised."""
         max_len = max_len or self.config.text_max_len
