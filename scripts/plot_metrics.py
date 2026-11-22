@@ -22,6 +22,9 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
+# NO_BERT=1 (tiny-bert not trained yet): the "main" models start from random weights
+INIT = "random init" if os.environ.get("NO_BERT") == "1" else "tiny-bert init"
+
 BLUE, ORANGE, AQUA, YELLOW, MAGENTA, GRAY = "#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#8a8984"
 INK, MUTED, GRID, SURFACE = "#0b0b0b", "#52514e", "#e6e5e1", "#fcfcfb"
 COLORS = {"text": BLUE, "image": BLUE, "audio": BLUE, "text_scratch": ORANGE, "image_scratch": ORANGE,
@@ -70,7 +73,7 @@ def plot_training(ckpt_dir, out):
             ("audio", "val_acc/mean_recall", "Clotho val mean recall")]
     fig, axes = plt.subplots(2, 3, figsize=(13, 6.5))
     for c, (m, key, title) in enumerate(runs):
-        for name, color, lab in ((m, BLUE, "tiny-bert init"), (f"{m}_scratch", ORANGE, "no pre-training")):
+        for name, color, lab in ((m, BLUE, INIT), (f"{m}_scratch", ORANGE, "no pre-training")):
             tr, ev = read(os.path.join(ckpt_dir, f"{name}.pt.metrics.jsonl"))
             if tr:
                 axes[0, c].plot([r["step"] for r in tr], [r["loss"] for r in tr], color=color, label=lab, alpha=0.85)

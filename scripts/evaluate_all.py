@@ -44,7 +44,10 @@ from tiny_embedder.model import build_model
 from tiny_embedder.runtime import resolve_device
 from tiny_embedder.training import audio_text_eval, autocast, image_text_eval
 
-TEXT_MODELS = {"text": "tiny-embedder text (tiny-bert init)", "text_scratch": "same model, no pre-training"}
+# NO_BERT=1 (tiny-bert not trained yet): the "main" models start from random weights
+INIT = "random init" if os.environ.get("NO_BERT") == "1" else "tiny-bert init"
+
+TEXT_MODELS = {"text": f"tiny-embedder text ({INIT})", "text_scratch": "same model, no pre-training"}
 IMAGE_MODELS = {"image": "tiny-embedder image (tiny-bert text tower)", "image_scratch": "same model, text tower not pre-trained"}
 AUDIO_MODELS = {"audio": "tiny-embedder audio (tiny-bert text tower)", "audio_scratch": "same model, text tower not pre-trained"}
 
