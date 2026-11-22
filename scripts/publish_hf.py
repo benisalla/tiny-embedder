@@ -2,7 +2,7 @@
 Publish the finished models to the Hugging Face Hub, one repo per model, with a model card.
 
     hf auth login                                   # once (a token with write access)
-    python scripts/publish_hf.py                    # every finished model -> benisalla/<repo>-<modality> (private)
+    python scripts/publish_hf.py                    # every finished model -> liamsi/<repo>-<modality> (private)
     python scripts/publish_hf.py --names text --dry_run   # only write the folders in hf/ and print the card
     python scripts/publish_hf.py --public           # public repos (default: private)
 
@@ -184,7 +184,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--checkpoints", default=os.path.join(ROOT, "checkpoints"))
     p.add_argument("--names", default="text,image,audio")
-    p.add_argument("--owner", default="benisalla")
+    p.add_argument("--owner", default="liamsi", help="Hugging Face account")
     p.add_argument("--public", action="store_true", help="public repos (default: private)")
     p.add_argument("--license", default="mit")
     p.add_argument("--out", default=os.path.join(ROOT, "hf"), help="the folders that are uploaded")

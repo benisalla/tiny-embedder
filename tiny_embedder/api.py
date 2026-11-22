@@ -121,7 +121,7 @@ class _Base:
 
     @classmethod
     def from_pretrained(cls, name_or_path, device="auto", revision=None):
-        """A Hugging Face Hub repo ("benisalla/tiny-embedder-text") or a folder written by hub.save_pretrained."""
+        """A Hugging Face Hub repo ("liamsi/tiny-embedder-text") or a folder written by hub.save_pretrained."""
         from tiny_embedder.hub import load_pretrained
         device = resolve_device(device)
         model, tokenizer, _ = load_pretrained(name_or_path, device, revision)

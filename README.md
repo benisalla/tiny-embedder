@@ -137,13 +137,13 @@ mixture sampler (weights kept, test sets never sampled), prompt templates, the l
 where tiny-nn-search and tiny-rag load them. `RELEASE=1 bash scripts/benchmark.sh` (or
 `python scripts/publish_models.py --release`) also uploads them to this repo's GitHub release `v0.1.0`.
 
-On Hugging Face: [`benisalla/tiny-embedder-text`](https://huggingface.co/benisalla/tiny-embedder-text),
-[`-image`](https://huggingface.co/benisalla/tiny-embedder-image), [`-audio`](https://huggingface.co/benisalla/tiny-embedder-audio)
+On Hugging Face: [`liamsi/tiny-embedder-text`](https://huggingface.co/liamsi/tiny-embedder-text),
+[`-image`](https://huggingface.co/liamsi/tiny-embedder-image), [`-audio`](https://huggingface.co/liamsi/tiny-embedder-audio)
 (safetensors + model card, written by `python scripts/publish_hf.py`):
 
 ```python
 from tiny_embedder import TextEmbedder
-model = TextEmbedder.from_pretrained("benisalla/tiny-embedder-text")
+model = TextEmbedder.from_pretrained("liamsi/tiny-embedder-text")
 ```
 
 ## Family

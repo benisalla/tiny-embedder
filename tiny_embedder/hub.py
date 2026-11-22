@@ -7,7 +7,7 @@ Hugging Face Hub format: a model is a folder (or a Hub repo) with
     README.md           the model card
 
     save_pretrained(checkpoint_path, out_dir)          # a training checkpoint -> that folder
-    load_pretrained("benisalla/tiny-embedder-text")    # a Hub id or a local folder -> (model, tokenizer, info)
+    load_pretrained("liamsi/tiny-embedder-text")    # a Hub id or a local folder -> (model, tokenizer, info)
 """
 import json
 import os
