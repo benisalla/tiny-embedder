@@ -14,16 +14,111 @@ vector. Project page: [`docs/index.html`](docs/index.html).
 ## Results
 
 <!-- RESULTS -->
-**Pending full training.** No benchmark numbers yet: the models are built and tested but not trained.
-`bash scripts/benchmark.sh` trains the 6 runs (10k text, 20k image, 20k audio steps by default; it prints the
-estimated time first), measures everything and writes the tables here.
+**Text: SQuAD dev (question -> paragraph)**, 10,570 queries, 2,067 documents
 
-Planned: text on SQuAD dev / MS MARCO dev subset / SciFact (Recall@1/5/10/100, MRR@10, nDCG@10) vs BM25, the same
-model without pre-training, raw tiny-bert, and all-MiniLM-L6-v2 as a bigger reference; image on Flickr30k test and
-COCO Karpathy 5k test, audio on Clotho, AudioCaps and MusicCaps held-out test (Recall@1/5/10 both ways) vs chance,
-untrained and no-pre-training; CIFAR-100 test and Tiny-ImageNet validation zero-shot top-1 / top-5; ESC-50 and GTZAN
-zero-shot accuracy, mAP and P@10 vs log-mel statistics + cosine (sound → sound, music → music search); CIFAR-10
-image → image search, mAP and P@10 vs colour histogram + cosine.
+| Model | R@1 | R@5 | R@10 | R@100 | MRR@10 | nDCG@10 |
+|---|---:|---:|---:|---:|---:|---:|
+| **tiny-embedder text (random init)** | 30.9 | 55.5 | 65.4 | 89.3 | 41.4 | 47.1 |
+| BM25 | 75.4 | 90.9 | 93.7 | 98.7 | 82.1 | 85.0 |
+
+**Text: MS MARCO dev subset**, 2,000 queries, 16,213 documents
+
+| Model | R@1 | R@5 | R@10 | R@100 | MRR@10 | nDCG@10 |
+|---|---:|---:|---:|---:|---:|---:|
+| **tiny-embedder text (random init)** | 14.4 | 49.1 | 64.8 | 90.1 | 30.6 | 38.3 |
+| BM25 | 22.6 | 65.2 | 84.0 | 95.7 | 42.2 | 51.7 |
+
+**Text: SciFact (out of domain)**, 300 queries, 5,183 documents
+
+| Model | R@1 | R@5 | R@10 | R@100 | MRR@10 | nDCG@10 |
+|---|---:|---:|---:|---:|---:|---:|
+| **tiny-embedder text (random init)** | 16.7 | 29.6 | 34.0 | 56.6 | 23.5 | 25.3 |
+| BM25 | 52.8 | 70.9 | 78.2 | 88.6 | 62.9 | 66.1 |
+
+**Image: Flickr30k test**, 1,000 images, 5,000 captions
+
+| Model | T→I R@1 | T→I R@5 | T→I R@10 | I→T R@1 | I→T R@5 | I→T R@10 |
+|---|---:|---:|---:|---:|---:|---:|
+| **tiny-embedder image (random init)** | 10.4 | 28.3 | 39.0 | 15.2 | 33.3 | 44.1 |
+| untrained (random weights) | 0.1 | 0.6 | 1.0 | 0.2 | 0.5 | 1.1 |
+| chance | 0.1 | 0.5 | 1.0 | 0.1 | 0.5 | 1.0 |
+
+**Image: COCO test (Karpathy 5k)**, 5,000 images, 25,010 captions
+
+| Model | T→I R@1 | T→I R@5 | T→I R@10 | I→T R@1 | I→T R@5 | I→T R@10 |
+|---|---:|---:|---:|---:|---:|---:|
+| **tiny-embedder image (random init)** | 4.7 | 14.9 | 23.0 | 6.3 | 18.7 | 27.7 |
+| untrained (random weights) | 0.0 | 0.1 | 0.2 | 0.0 | 0.0 | 0.1 |
+| chance | 0.0 | 0.1 | 0.2 | 0.0 | 0.1 | 0.2 |
+
+**Image: CIFAR-100 test**, 10,000 images, 100 classes, zero-shot (mean of 8 text prompts per class, held-out images)
+
+| Model | top-1 | top-5 |
+|---|---:|---:|
+| **tiny-embedder image (random init)** | 52.2 | 83.7 |
+| untrained (random weights) | 0.9 | 4.7 |
+| chance | 1.0 | 5.0 |
+
+**Image: Tiny-ImageNet validation**, 10,000 images, 200 classes, zero-shot (mean of 8 text prompts per class, held-out images)
+
+| Model | top-1 | top-5 |
+|---|---:|---:|
+| **tiny-embedder image (random init)** | 34.0 | 63.7 |
+| untrained (random weights) | 0.4 | 2.5 |
+| chance | 0.5 | 2.5 |
+
+**Image → image: CIFAR-10**, 2,000 images, 10 classes, never trained on (right = same class)
+
+| Model | mAP | P@10 |
+|---|---:|---:|
+| **tiny-embedder image (random init)** | 35.2 | 52.2 |
+| colour histogram + cosine | 15.2 | 22.6 |
+| untrained (random weights) | 14.0 | 18.5 |
+| chance | 10.0 | 10.0 |
+
+**Audio: Clotho test**, 1,045 clips, 5,210 captions
+
+| Model | T→A R@1 | T→A R@5 | T→A R@10 | A→T R@1 | A→T R@5 | A→T R@10 |
+|---|---:|---:|---:|---:|---:|---:|
+| **tiny-embedder audio (random init)** | 5.1 | 18.8 | 28.8 | 6.9 | 20.2 | 28.7 |
+| untrained (random weights) | 0.1 | 0.6 | 0.9 | 0.1 | 0.4 | 0.9 |
+| chance | 0.1 | 0.5 | 1.0 | 0.1 | 0.5 | 1.0 |
+
+**Audio: AudioCaps test**, 957 clips, 957 captions
+
+| Model | T→A R@1 | T→A R@5 | T→A R@10 | A→T R@1 | A→T R@5 | A→T R@10 |
+|---|---:|---:|---:|---:|---:|---:|
+| **tiny-embedder audio (random init)** | 11.5 | 35.0 | 48.8 | 10.8 | 33.3 | 48.4 |
+| untrained (random weights) | 0.2 | 0.6 | 1.0 | 0.3 | 0.7 | 1.8 |
+| chance | 0.1 | 0.5 | 1.0 | 0.1 | 0.5 | 1.0 |
+
+**Audio: MusicCaps held-out 15% (music)**, 803 clips, 803 captions
+
+| Model | T→A R@1 | T→A R@5 | T→A R@10 | A→T R@1 | A→T R@5 | A→T R@10 |
+|---|---:|---:|---:|---:|---:|---:|
+| **tiny-embedder audio (random init)** | 4.4 | 18.9 | 29.6 | 6.1 | 18.9 | 30.1 |
+| untrained (random weights) | 0.1 | 0.5 | 1.2 | 0.0 | 0.6 | 1.4 |
+| chance | 0.1 | 0.6 | 1.2 | 0.1 | 0.6 | 1.2 |
+
+**Audio: 2,000 clips, 50 classes, never trained on: ESC-50 (prompt "the sound of <class>") and sound → sound search** (right = same class)
+
+| Model | zero-shot acc | mAP | P@10 |
+|---|---:|---:|---:|
+| **tiny-embedder audio (random init)** | 32.5 | 42.4 | 59.4 |
+| log-mel statistics + cosine | – | 13.2 | 23.5 |
+| untrained (random weights) | 2.1 | 7.3 | 11.6 |
+| chance | 2.0 | 2.0 | 2.0 |
+
+**Audio: 999 clips, 10 classes, never trained on: GTZAN genres (mean of 8 music prompts) and music → music search** (right = same class)
+
+| Model | zero-shot acc | mAP | P@10 |
+|---|---:|---:|---:|
+| **tiny-embedder audio (random init)** | 43.0 | 48.5 | 68.9 |
+| log-mel statistics + cosine | – | 26.6 | 43.0 |
+| untrained (random weights) | 4.3 | 19.5 | 27.6 |
+| chance | 10.0 | 9.9 | 9.9 |
+
+All numbers in %. R@k = Recall@k (text: share of the relevant documents in the top k; image / audio: a right item in the top k).
 <!-- /RESULTS -->
 
 **Sanity check only** (`python scripts/sanity_check.py`, CPU, ~1 s each): tiny towers overfit one batch of 16 real

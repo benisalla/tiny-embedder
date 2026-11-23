@@ -48,8 +48,9 @@ from tiny_embedder.training import audio_text_eval, autocast, image_text_eval
 INIT = "random init" if os.environ.get("NO_BERT") == "1" else "tiny-bert init"
 
 TEXT_MODELS = {"text": f"tiny-embedder text ({INIT})", "text_scratch": "same model, no pre-training"}
-IMAGE_MODELS = {"image": "tiny-embedder image (tiny-bert text tower)", "image_scratch": "same model, text tower not pre-trained"}
-AUDIO_MODELS = {"audio": "tiny-embedder audio (tiny-bert text tower)", "audio_scratch": "same model, text tower not pre-trained"}
+TOWER = "random init" if os.environ.get("NO_BERT") == "1" else "tiny-bert text tower"
+IMAGE_MODELS = {"image": f"tiny-embedder image ({TOWER})", "image_scratch": "same model, text tower not pre-trained"}
+AUDIO_MODELS = {"audio": f"tiny-embedder audio ({TOWER})", "audio_scratch": "same model, text tower not pre-trained"}
 
 
 class RawBert:

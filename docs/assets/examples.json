@@ -1,6 +1,19 @@
 {
- "generated": "2026-11-21",
- "models": {},
+ "generated": "2026-11-23",
+ "models": {
+  "text": {
+   "file": "text.pt",
+   "steps": 10000
+  },
+  "image": {
+   "file": "image.pt",
+   "steps": 20000
+  },
+  "audio": {
+   "file": "audio.pt",
+   "steps": 19500
+  }
+ },
  "image_text": {
   "items": [
    {
@@ -12,6 +25,23 @@
      "A man with gauges and glasses is wearing a Blitz hat.",
      "A man in an orange hat starring at something.",
      "A man wears an orange hat and glasses."
+    ],
+    "top": [
+     {
+      "text": "The man with pierced ears is wearing glasses and an orange hat.",
+      "score": 0.534,
+      "match": true
+     },
+     {
+      "text": "Young white male preparing food on the stove top.",
+      "score": 0.528,
+      "match": false
+     },
+     {
+      "text": "The man is on a computer playing with sound effects.",
+      "score": 0.527,
+      "match": false
+     }
     ]
    },
    {
@@ -23,6 +53,23 @@
      "A black and white dog is running through the grass.",
      "A dog runs on the green grass near a wooden fence.",
      "A Boston terrier is running in the grass."
+    ],
+    "top": [
+     {
+      "text": "Two dogs jump for a ball on a green field.",
+      "score": 0.619,
+      "match": false
+     },
+     {
+      "text": "A black and white dog is jumping fences in a dog show.",
+      "score": 0.596,
+      "match": false
+     },
+     {
+      "text": "Four muzzled black and white dogs racing over a jump.",
+      "score": 0.596,
+      "match": false
+     }
     ]
    },
    {
@@ -34,6 +81,23 @@
      "A girl kicking a stick that a man is holding in tae kwon do class.",
      "A girl in karate uniform breaking a stick with a front kick.",
      "A girl breaking boards by using karate."
+    ],
+    "top": [
+     {
+      "text": "A young boy practices martial arts.",
+      "score": 0.534,
+      "match": false
+     },
+     {
+      "text": "A little girl balances on a gymnastics beam.",
+      "score": 0.519,
+      "match": false
+     },
+     {
+      "text": "A young Asian man is jumping in the air, striking a martial arts pose.",
+      "score": 0.516,
+      "match": false
+     }
     ]
    },
    {
@@ -45,6 +109,23 @@
      "Five people wearing winter clothing, helmets, and ski goggles stand outside in the snow.",
      "A group of snowmobile riders gather in the snow.",
      "Group gathered to go snowmobiling."
+    ],
+    "top": [
+     {
+      "text": "A group of 11 people in winter wear such as beanies, skiing jackets, gloves and backpacks are standing in snow paddles outside a house made of ice blocks while a person in front of the door seems to be leading them.",
+      "score": 0.605,
+      "match": false
+     },
+     {
+      "text": "Five people wearing winter clothing, helmets, and ski goggles stand outside in the snow.",
+      "score": 0.597,
+      "match": true
+     },
+     {
+      "text": "A man in blue watches a family walk by while sitting in the snow.",
+      "score": 0.58,
+      "match": false
+     }
     ]
    },
    {
@@ -56,6 +137,23 @@
      "Three men, one on a ladder, work on a roof.",
      "People are fixing the roof of a house.",
      "Three men are working on a roof."
+    ],
+    "top": [
+     {
+      "text": "A male airborne on a bicycle.",
+      "score": 0.556,
+      "match": false
+     },
+     {
+      "text": "A man on a bicycle rides on a mountain.",
+      "score": 0.54,
+      "match": false
+     },
+     {
+      "text": "A man dressed in a checkered shirt and black pants performs an aerial stunt on a bicycle.",
+      "score": 0.54,
+      "match": false
+     }
     ]
    },
    {
@@ -67,21 +165,89 @@
      "A photographer takes a picture of a group of one girl in a pink dress and 10 boys in suits and hats.",
      "A man photographs a woman in a pink dress and a throng of men in suits.",
      "Man taking a photograph of a well dressed group of teens."
+    ],
+    "top": [
+     {
+      "text": "A girl in black clothes leads the way in a race.",
+      "score": 0.518,
+      "match": false
+     },
+     {
+      "text": "Multiple people in running outfits are running with a cityscape in the background.",
+      "score": 0.513,
+      "match": false
+     },
+     {
+      "text": "Two young men in black and white t-shirt are walking down the street with a girl in a pink shirt and patterned leggings.",
+      "score": 0.51,
+      "match": false
+     }
     ]
    }
   ],
   "queries": [
    {
     "query": "The man with pierced ears is wearing glasses and an orange hat.",
-    "answer": "assets/examples/flickr_1007129816.webp"
+    "answer": "assets/examples/flickr_1007129816.webp",
+    "top": [
+     {
+      "img": "assets/examples/flickr_1007129816.webp",
+      "score": 0.534,
+      "match": true
+     },
+     {
+      "img": "assets/examples/flickr_2809218945.webp",
+      "score": 0.533,
+      "match": false
+     },
+     {
+      "img": "assets/examples/flickr_5747873823.webp",
+      "score": 0.53,
+      "match": false
+     }
+    ]
    },
    {
     "query": "A black and white dog is running in a grassy garden surrounded by a white fence.",
-    "answer": "assets/examples/flickr_1009434119.webp"
+    "answer": "assets/examples/flickr_1009434119.webp",
+    "top": [
+     {
+      "img": "assets/examples/flickr_481632457.webp",
+      "score": 0.614,
+      "match": false
+     },
+     {
+      "img": "assets/examples/flickr_5026046208.webp",
+      "score": 0.592,
+      "match": false
+     },
+     {
+      "img": "assets/examples/flickr_1009434119.webp",
+      "score": 0.547,
+      "match": true
+     }
+    ]
    },
    {
     "query": "A young female student performing a downward kick to break a board held by her Karate instructor.",
-    "answer": "assets/examples/flickr_101362133.webp"
+    "answer": "assets/examples/flickr_101362133.webp",
+    "top": [
+     {
+      "img": "assets/examples/flickr_3149894951.webp",
+      "score": 0.546,
+      "match": false
+     },
+     {
+      "img": "assets/examples/flickr_7670346004.webp",
+      "score": 0.539,
+      "match": false
+     },
+     {
+      "img": "assets/examples/flickr_4709819574.webp",
+      "score": 0.535,
+      "match": false
+     }
+    ]
    }
   ],
   "n_images": 1000,
@@ -113,6 +279,38 @@
       "img": "assets/examples/cifar_61.webp",
       "label": "cat"
      }
+    ],
+    "top": [
+     {
+      "img": "assets/examples/cifar_450.webp",
+      "label": "cat",
+      "score": 0.855,
+      "match": true
+     },
+     {
+      "img": "assets/examples/cifar_1741.webp",
+      "label": "frog",
+      "score": 0.845,
+      "match": false
+     },
+     {
+      "img": "assets/examples/cifar_1577.webp",
+      "label": "bird",
+      "score": 0.842,
+      "match": false
+     },
+     {
+      "img": "assets/examples/cifar_436.webp",
+      "label": "cat",
+      "score": 0.826,
+      "match": true
+     },
+     {
+      "img": "assets/examples/cifar_1147.webp",
+      "label": "dog",
+      "score": 0.825,
+      "match": false
+     }
     ]
    },
    {
@@ -138,6 +336,38 @@
      {
       "img": "assets/examples/cifar_49.webp",
       "label": "ship"
+     }
+    ],
+    "top": [
+     {
+      "img": "assets/examples/cifar_507.webp",
+      "label": "ship",
+      "score": 0.892,
+      "match": true
+     },
+     {
+      "img": "assets/examples/cifar_737.webp",
+      "label": "ship",
+      "score": 0.879,
+      "match": true
+     },
+     {
+      "img": "assets/examples/cifar_1635.webp",
+      "label": "ship",
+      "score": 0.872,
+      "match": true
+     },
+     {
+      "img": "assets/examples/cifar_247.webp",
+      "label": "ship",
+      "score": 0.866,
+      "match": true
+     },
+     {
+      "img": "assets/examples/cifar_1364.webp",
+      "label": "airplane",
+      "score": 0.864,
+      "match": false
      }
     ]
    },
@@ -165,6 +395,38 @@
       "img": "assets/examples/cifar_44.webp",
       "label": "airplane"
      }
+    ],
+    "top": [
+     {
+      "img": "assets/examples/cifar_1961.webp",
+      "label": "airplane",
+      "score": 0.909,
+      "match": true
+     },
+     {
+      "img": "assets/examples/cifar_1535.webp",
+      "label": "airplane",
+      "score": 0.852,
+      "match": true
+     },
+     {
+      "img": "assets/examples/cifar_300.webp",
+      "label": "bird",
+      "score": 0.837,
+      "match": false
+     },
+     {
+      "img": "assets/examples/cifar_1068.webp",
+      "label": "airplane",
+      "score": 0.834,
+      "match": true
+     },
+     {
+      "img": "assets/examples/cifar_660.webp",
+      "label": "airplane",
+      "score": 0.832,
+      "match": true
+     }
     ]
    }
   ],
@@ -185,6 +447,58 @@
      "A shower is running and water is hitting the floor",
      "A train whistle signals a warning in the heavy downpour",
      "Rain is falling from a roof and a train horn blows in the distance"
+    ],
+    "top": [
+     {
+      "text": "the heavy rain is falling onto the tin roof",
+      "score": 0.672,
+      "match": false
+     },
+     {
+      "text": "the rain falling onto the tin roof is heavy",
+      "score": 0.665,
+      "match": false
+     },
+     {
+      "text": "The rain is falling on a hard wooden surface",
+      "score": 0.661,
+      "match": false
+     }
+    ],
+    "top_audio": [
+     {
+      "clip": 248,
+      "score": 0.663,
+      "match": false,
+      "caption": "An open air vehicle is travelling with tires rolling along a gravel roadway",
+      "audio": {
+       "seconds": 6.0,
+       "ogg": "assets/examples/clotho_248.ogg",
+       "mp3": "assets/examples/clotho_248.mp3"
+      }
+     },
+     {
+      "clip": 393,
+      "score": 0.662,
+      "match": false,
+      "caption": "The heavy rain is pouring over the roof",
+      "audio": {
+       "seconds": 6.0,
+       "ogg": "assets/examples/clotho_393.ogg",
+       "mp3": "assets/examples/clotho_393.mp3"
+      }
+     },
+     {
+      "clip": 10,
+      "score": 0.641,
+      "match": false,
+      "caption": "The heavy rain is hitting the roof and driveway outside",
+      "audio": {
+       "seconds": 6.0,
+       "ogg": "assets/examples/clotho_10.ogg",
+       "mp3": "assets/examples/clotho_10.mp3"
+      }
+     }
     ]
    },
    {
@@ -200,6 +514,58 @@
      "Various insects are singing, chirping and enjoying nature when a loud bird joins in",
      "Crickets and other insects are humming while a bird calls trills several times",
      "Birds are chirping and other creatures in a jungle are making sounds"
+    ],
+    "top": [
+     {
+      "text": "Many different birds are singing and chirping together",
+      "score": 0.634,
+      "match": false
+     },
+     {
+      "text": "Multiple birds vocalizing constantly for the entire time",
+      "score": 0.623,
+      "match": false
+     },
+     {
+      "text": "Many different birds are singing and chirping in unison",
+      "score": 0.62,
+      "match": false
+     }
+    ],
+    "top_audio": [
+     {
+      "clip": 771,
+      "score": 0.667,
+      "match": false,
+      "caption": "Crows caw in the distance as crickets chirp",
+      "audio": {
+       "seconds": 6.0,
+       "ogg": "assets/examples/clotho_771.ogg",
+       "mp3": "assets/examples/clotho_771.mp3"
+      }
+     },
+     {
+      "clip": 53,
+      "score": 0.659,
+      "match": false,
+      "caption": "A hair dresser is blow drying and handling the hair of a customer",
+      "audio": {
+       "seconds": 6.0,
+       "ogg": "assets/examples/clotho_53.ogg",
+       "mp3": "assets/examples/clotho_53.mp3"
+      }
+     },
+     {
+      "clip": 872,
+      "score": 0.651,
+      "match": false,
+      "caption": "Birds and crickets are chirping as the rain falls",
+      "audio": {
+       "seconds": 6.0,
+       "ogg": "assets/examples/clotho_872.ogg",
+       "mp3": "assets/examples/clotho_872.mp3"
+      }
+     }
     ]
    },
    {
@@ -215,6 +581,58 @@
      "A saw blade whirs and buzzes as it cuts into the wood",
      "A swarm of insects flies and buzzes around",
      "A saw blade is whirring and buzzing while it cuts wood"
+    ],
+    "top": [
+     {
+      "text": "A machine makes a very loud screeching grinding noise before it slowly stops",
+      "score": 0.646,
+      "match": false
+     },
+     {
+      "text": "A continuous very loud noise is being made by the machine",
+      "score": 0.637,
+      "match": false
+     },
+     {
+      "text": "A vacuum cleaner running, its hose being used to vacuum some dust",
+      "score": 0.631,
+      "match": false
+     }
+    ],
+    "top_audio": [
+     {
+      "clip": 759,
+      "score": 0.619,
+      "match": false,
+      "caption": "An engine runs then turns off and sputters to a halt",
+      "audio": {
+       "seconds": 6.0,
+       "ogg": "assets/examples/clotho_759.ogg",
+       "mp3": "assets/examples/clotho_759.mp3"
+      }
+     },
+     {
+      "clip": 144,
+      "score": 0.6,
+      "match": false,
+      "caption": "A swarm of bees buzz around its hive",
+      "audio": {
+       "seconds": 6.0,
+       "ogg": "assets/examples/clotho_144.ogg",
+       "mp3": "assets/examples/clotho_144.mp3"
+      }
+     },
+     {
+      "clip": 389,
+      "score": 0.6,
+      "match": false,
+      "caption": "Bees are buzzing about angrily, and one collides with a surface",
+      "audio": {
+       "seconds": 6.0,
+       "ogg": "assets/examples/clotho_389.ogg",
+       "mp3": "assets/examples/clotho_389.mp3"
+      }
+     }
     ]
    },
    {
@@ -230,6 +648,58 @@
      "Many ocean waves are pounding along the shoreline",
      "Along the shoreline, many ocean waves are pounding",
      "Waves are splashing gently onto the sandy beach"
+    ],
+    "top": [
+     {
+      "text": "During high tide, several waves crash against the shore",
+      "score": 0.694,
+      "match": false
+     },
+     {
+      "text": "Smaller waves crashing on a beach with close water sounds from the waves",
+      "score": 0.694,
+      "match": false
+     },
+     {
+      "text": "Many ocean waves are pounding along the shoreline",
+      "score": 0.691,
+      "match": true
+     }
+    ],
+    "top_audio": [
+     {
+      "clip": 232,
+      "score": 0.662,
+      "match": false,
+      "caption": "As the wind blows, a plastic bag is tossed around the street",
+      "audio": {
+       "seconds": 6.0,
+       "ogg": "assets/examples/clotho_232.ogg",
+       "mp3": "assets/examples/clotho_232.mp3"
+      }
+     },
+     {
+      "clip": 714,
+      "score": 0.644,
+      "match": false,
+      "caption": "As the wind blows waves crash against the shore",
+      "audio": {
+       "seconds": 6.0,
+       "ogg": "assets/examples/clotho_714.ogg",
+       "mp3": "assets/examples/clotho_714.mp3"
+      }
+     },
+     {
+      "clip": 997,
+      "score": 0.633,
+      "match": false,
+      "caption": "Cars and trucks are driving by on a road at moderate speeds, stirring up dry leaves in their wake",
+      "audio": {
+       "seconds": 6.0,
+       "ogg": "assets/examples/clotho_997.ogg",
+       "mp3": "assets/examples/clotho_997.mp3"
+      }
+     }
     ]
    }
   ],
@@ -244,7 +714,24 @@
      "ogg": "assets/examples/esc50_dog.ogg",
      "mp3": "assets/examples/esc50_dog.mp3"
     },
-    "label": "dog"
+    "label": "dog",
+    "top": [
+     {
+      "text": "dog",
+      "score": 0.519,
+      "match": true
+     },
+     {
+      "text": "cat",
+      "score": 0.493,
+      "match": false
+     },
+     {
+      "text": "frog",
+      "score": 0.435,
+      "match": false
+     }
+    ]
    },
    {
     "audio": {
@@ -252,7 +739,24 @@
      "ogg": "assets/examples/esc50_rain.ogg",
      "mp3": "assets/examples/esc50_rain.mp3"
     },
-    "label": "rain"
+    "label": "rain",
+    "top": [
+     {
+      "text": "pouring water",
+      "score": 0.502,
+      "match": false
+     },
+     {
+      "text": "engine",
+      "score": 0.468,
+      "match": false
+     },
+     {
+      "text": "vacuum cleaner",
+      "score": 0.448,
+      "match": false
+     }
+    ]
    },
    {
     "audio": {
@@ -260,7 +764,24 @@
      "ogg": "assets/examples/esc50_rooster.ogg",
      "mp3": "assets/examples/esc50_rooster.mp3"
     },
-    "label": "rooster"
+    "label": "rooster",
+    "top": [
+     {
+      "text": "rooster",
+      "score": 0.531,
+      "match": true
+     },
+     {
+      "text": "cat",
+      "score": 0.442,
+      "match": false
+     },
+     {
+      "text": "frog",
+      "score": 0.438,
+      "match": false
+     }
+    ]
    },
    {
     "audio": {
@@ -268,10 +789,248 @@
      "ogg": "assets/examples/esc50_church_bells.ogg",
      "mp3": "assets/examples/esc50_church_bells.mp3"
     },
-    "label": "church bells"
+    "label": "church bells",
+    "top": [
+     {
+      "text": "church bells",
+      "score": 0.565,
+      "match": true
+     },
+     {
+      "text": "water drops",
+      "score": 0.265,
+      "match": false
+     },
+     {
+      "text": "car horn",
+      "score": 0.243,
+      "match": false
+     }
+    ]
    }
   ],
   "n_classes": 50
+ },
+ "music": {
+  "items": [
+   {
+    "audio": {
+     "seconds": 6.0,
+     "ogg": "assets/examples/musiccaps_41.ogg",
+     "mp3": "assets/examples/musiccaps_41.mp3"
+    },
+    "full_seconds": 10.01,
+    "captions": [
+     "This clip features a male voice narrating about guitars. In the background, an acoustic guitar is strumming chords and picking notes used as fills. The mood of the song is happy and uptempo. There are no other instruments in this song. This song can be played in a romantic mood. This audio can be used in a guitar promotional video."
+    ],
+    "top": [
+     {
+      "text": "The low quality recording features a flat male vocal talking over an acoustic guitar solo melody playing in the background. It sounds like a tutorial and the recording is in mono.",
+      "score": 0.492,
+      "match": false
+     },
+     {
+      "text": "The low quality recording features a tutorial where a flat male vocalist is talking, after which a groovy bass guitar is playing. The recording is noisy and in mono.",
+      "score": 0.485,
+      "match": false
+     },
+     {
+      "text": "A male guitarist plays the guitar and speaks about technique in this online video tutorial. The male voice is strong and commanding, along with guitar string twang sounds, clearly demonstrating the technique. The audio quality is mediocre.",
+      "score": 0.464,
+      "match": false
+     }
+    ]
+   },
+   {
+    "audio": {
+     "seconds": 6.0,
+     "ogg": "assets/examples/musiccaps_394.ogg",
+     "mp3": "assets/examples/musiccaps_394.mp3"
+    },
+    "full_seconds": 10.01,
+    "captions": [
+     "The low quality recording features squeaky toys sound effects, followed by noisy tinny bells melody. It sounds like a lullaby - like something kids would listen to."
+    ],
+    "top": [
+     {
+      "text": "This is the recording of a bell ringing lesson video. There is a set of three small church bells being played in various ways. There is a male voice speaking in an instructive manner on how to ring the bells. He is speaking in the Russian language. This recording can be sampled for use in beat-making. The bell sample could also fit well as a sound effect in a cartoon or a movie.",
+      "score": 0.522,
+      "match": false
+     },
+     {
+      "text": "The low quality recording features squeaky toys sound effects, followed by noisy tinny bells melody. It sounds like a lullaby - like something kids would listen to.",
+      "score": 0.514,
+      "match": true
+     },
+     {
+      "text": "This clip features a guitar being tuned. The first note played is the open note on the D string. Then the third string, G, is plucked three times. There are no other instruments in this clip. This is a low quality recording and sounds of birds can be faintly heard in the background.",
+      "score": 0.509,
+      "match": false
+     }
+    ]
+   },
+   {
+    "audio": {
+     "seconds": 6.0,
+     "ogg": "assets/examples/musiccaps_430.ogg",
+     "mp3": "assets/examples/musiccaps_430.mp3"
+    },
+    "full_seconds": 10.01,
+    "captions": [
+     "The song is an instrumental. The song is medium tempo with a ukulele played with a fast strumming technique. The song is groovy and melancholic. The song audio quality is poor but is very relaxing to listen to."
+    ],
+    "top": [
+     {
+      "text": "The low quality recording features an arpeggiated steel acoustic guitar playing alongside acoustic rhythm guitar chord progression. The recording is noisy and in mono and it sounds like a cartoon song.",
+      "score": 0.715,
+      "match": false
+     },
+     {
+      "text": "This is an amateur recording of an Irish folk music piece. It is an instrumental piece. There is an Irish flute playing a playful melody in a home setting. The atmosphere is cozy. This piece could be used in the soundtrack of an arcade adventure video game during the parts where the protagonist is traversing through forested areas.",
+      "score": 0.7,
+      "match": false
+     },
+     {
+      "text": "This music is a lively fiddle instrumental. The tempo is fast with a percussion accompaniment. The music is spirited, vibrant, enthusiastic,cheerful, happy , merry and sunny. This music is Country Folk.",
+      "score": 0.629,
+      "match": false
+     }
+    ]
+   },
+   {
+    "audio": {
+     "seconds": 6.0,
+     "ogg": "assets/examples/musiccaps_776.ogg",
+     "mp3": "assets/examples/musiccaps_776.mp3"
+    },
+    "full_seconds": 10.01,
+    "captions": [
+     "The low quality recording features a groovy slapped bass guitar melody. There are some creaking string sounds and the recording is slightly noisy."
+    ],
+    "top": [
+     {
+      "text": "The low quality recording features a groovy slapped bass guitar melody. There are some creaking string sounds and the recording is slightly noisy.",
+      "score": 0.628,
+      "match": true
+     },
+     {
+      "text": "This is a gear showcase jam. The bass guitar is playing a random tune while it is connected to a synth pedal that constantly changes the characteristics of its sound. The piece starts out with a fat and wobbly sound and then later turns into a crisp synth sound. These sounds could be sampled for use in beat-making. It could also work well in the soundtrack of an outer space video game.",
+      "score": 0.617,
+      "match": false
+     },
+     {
+      "text": "This audio contains a lot of people playing a percussive instrument. You can also hear stick hits. It seems like they're all playing the same rhythmic pattern. This song may be playing live in a drumming school.",
+      "score": 0.586,
+      "match": false
+     }
+    ]
+   }
+  ],
+  "genres": [
+   {
+    "audio": {
+     "seconds": 6.0,
+     "ogg": "assets/examples/gtzan_classical.ogg",
+     "mp3": "assets/examples/gtzan_classical.mp3"
+    },
+    "label": "classical",
+    "top": [
+     {
+      "text": "classical",
+      "score": 0.624,
+      "match": true
+     },
+     {
+      "text": "country",
+      "score": 0.492,
+      "match": false
+     },
+     {
+      "text": "jazz",
+      "score": 0.467,
+      "match": false
+     }
+    ]
+   },
+   {
+    "audio": {
+     "seconds": 6.0,
+     "ogg": "assets/examples/gtzan_jazz.ogg",
+     "mp3": "assets/examples/gtzan_jazz.mp3"
+    },
+    "label": "jazz",
+    "top": [
+     {
+      "text": "classical",
+      "score": 0.541,
+      "match": false
+     },
+     {
+      "text": "rock",
+      "score": 0.507,
+      "match": false
+     },
+     {
+      "text": "blues",
+      "score": 0.503,
+      "match": false
+     }
+    ]
+   },
+   {
+    "audio": {
+     "seconds": 6.0,
+     "ogg": "assets/examples/gtzan_reggae.ogg",
+     "mp3": "assets/examples/gtzan_reggae.mp3"
+    },
+    "label": "reggae",
+    "top": [
+     {
+      "text": "hip hop",
+      "score": 0.625,
+      "match": false
+     },
+     {
+      "text": "reggae",
+      "score": 0.543,
+      "match": true
+     },
+     {
+      "text": "pop",
+      "score": 0.485,
+      "match": false
+     }
+    ]
+   },
+   {
+    "audio": {
+     "seconds": 6.0,
+     "ogg": "assets/examples/gtzan_metal.ogg",
+     "mp3": "assets/examples/gtzan_metal.mp3"
+    },
+    "label": "metal",
+    "top": [
+     {
+      "text": "rock",
+      "score": 0.618,
+      "match": false
+     },
+     {
+      "text": "blues",
+      "score": 0.566,
+      "match": false
+     },
+     {
+      "text": "pop",
+      "score": 0.565,
+      "match": false
+     }
+    ]
+   }
+  ],
+  "n_clips": 803,
+  "n_captions": 803,
+  "n_genres": 10
  },
  "text": {
   "items": [
@@ -279,24 +1038,92 @@
     "dataset": "SQuAD dev",
     "query": "What do some Mongolians feel non-Mongolian historians exaggerate about Genghis Khan?",
     "answer": "In the early 1990s the memory of Genghis Khan with the Mongolian national identity has had a powerful revival partly because of his perception during the Mongolian People's Republic period. Genghis Khan became one of the central figures of the national identity. He is looked upon positively by Mongolians for his role in uniting warring tribes. For example, it is not uncommon for Mongolians to refer to their country a",
+    "top": [
+     {
+      "text": "In the early 1990s the memory of Genghis Khan with the Mongolian national identity has had a powerful revival partly because of his perception during the Mongolian People's Republic period. Genghis Khan became one of the central figures of the national identity. He is looked upon positively by Mongolians for his role in uniting warring tribes. For example, it is not uncommon for Mongolians to refer to their country a",
+      "score": 0.776,
+      "match": true
+     },
+     {
+      "text": "Genghis Khan is regarded as one of the prominent leaders in Mongolia's history. He is responsible for the emergence of the Mongols as a political and ethnic identity because there was no unified identity between the tribes that had cultural similarity. He reinforced many Mongol traditions and provided stability and unity during a time of almost endemic warfare between tribes. He is also given credit for the introduct",
+      "score": 0.667,
+      "match": false
+     },
+     {
+      "text": "Modern Mongolian historians say that towards the end of his life, Genghis Khan attempted to create a civil state under the Great Yassa that would have established the legal equality of all individuals, including women. However, there is no evidence of this, or of the lifting of discriminatory policies towards sedentary peoples such as the Chinese. Women played a relatively important role in Mongol Empire and in famil",
+      "score": 0.624,
+      "match": false
+     }
+    ],
     "corpus": 2067
    },
    {
     "dataset": "SQuAD dev",
     "query": "Why is giving a defiant speech sometimes more harmful for the individual?",
     "answer": "Some civil disobedience defendants choose to make a defiant speech, or a speech explaining their actions, in allocution. In U.S. v. Burgos-Andujar, a defendant who was involved in a movement to stop military exercises by trespassing on U.S. Navy property argued to the court in allocution that \"the ones who are violating the greater law are the members of the Navy\". As a result, the judge increased her sentence from 4",
+    "top": [
+     {
+      "text": "Along with giving the offender his \"just deserts\", achieving crime control via incapacitation and deterrence is a major goal of criminal punishment. Brownlee argues, \"Bringing in deterrence at the level of justification detracts from the law’s engagement in a moral dialogue with the offender as a rational person because it focuses attention on the threat of punishment and not the moral reasons to follow this law.\" Le",
+      "score": 0.605,
+      "match": false
+     },
+     {
+      "text": "Immunodeficiencies occur when one or more of the components of the immune system are inactive. The ability of the immune system to respond to pathogens is diminished in both the young and the elderly, with immune responses beginning to decline at around 50 years of age due to immunosenescence. In developed countries, obesity, alcoholism, and drug use are common causes of poor immune function. However, malnutrition is",
+      "score": 0.587,
+      "match": false
+     },
+     {
+      "text": "Long-term active memory is acquired following infection by activation of B and T cells. Active immunity can also be generated artificially, through vaccination. The principle behind vaccination (also called immunization) is to introduce an antigen from a pathogen in order to stimulate the immune system and develop specific immunity against that particular pathogen without causing disease associated with that organism",
+      "score": 0.551,
+      "match": false
+     }
+    ],
     "corpus": 2067
    },
    {
     "dataset": "MS MARCO dev",
     "query": "how long can vegetarian chili stay in the fridge",
     "answer": "The reddish-brown can take a little longer to cook, but I’ve mixed the two colors together without any trouble. As a general rule, I don’t keep cooked grains in the refrigerator for longer than a 3 – 4 days, and some people cut it off at 2 days. And keep in mind, quinoa freezes beautifully. To defrost, just throw it in the microwave for a minute, depending on the strength of your microwave. ",
+    "top": [
+     {
+      "text": "Taste is another. I won't even begin to comment on how long chili, refrigerated, is safe to eat. Like Omniscient said-the salty and acidic nature helps this. I've pushed it to two weeks without getting poisoned, but I don't in any way endorse this. Chili-at least my chili-starts getting off flavors around 4-5 days in the fridge. I make chili in a 5 gallon pot-it starts as 5 gallons but boils down to 2+ by time its re",
+      "score": 0.668,
+      "match": false
+     },
+     {
+      "text": "Making the world better, one answer at a time. Any cooked food should not sit out on the counter longer than 2 hours. Bacteria can grow rapidly on cooked food kept at room temperature, so be sure to put your pizza in a container or ziploc bag and refrigerate it immediately. Pizza can remain refrigerated for approximately 2-3 days. Any time there after it should be discarded. If left out for more than 2 hours it shoul",
+      "score": 0.667,
+      "match": false
+     },
+     {
+      "text": "By John Gregerson. Assuming it is properly packaged, leftover soup will last 3-4 days. Never remove a large pot of soup from the stove and place it directly in the refrigerator. Large masses of food can take hours--even days--to chill properly.",
+      "score": 0.663,
+      "match": false
+     }
+    ],
     "corpus": 16213
    },
    {
     "dataset": "MS MARCO dev",
     "query": "how did russia own alaska",
     "answer": "Russia has had a policy of expansion for hundreds of years. This expansion was markedly increased under Peter I (The Great), and Catherine II (The Great) especially. Vitus Bering undertook an expedition on behalf of the Russian Navy in 1741 and made the first European contact with Alaska. He brought high quality sea otter pelts back to Russia with him. This started a rush from Siberia towards Alaska resulting in a pe",
+    "top": [
+     {
+      "text": "That is why Russia decided to sell Alaska. In late March of 1867 Russia’s envoy to the US, Eduard Stoeckl, and the US Secretary of State William Henry Seward signed a deal on the Alaska purchase. The territory of more than 1.5 million square km was sold for $7.2 million ($120 million in today’s dollars). The sum was transferred to the Rothschilds.",
+      "score": 0.7,
+      "match": false
+     },
+     {
+      "text": "Russia has had a policy of expansion for hundreds of years. This expansion was markedly increased under Peter I (The Great), and Catherine II (The Great) especially. Vitus Bering undertook an expedition on behalf of the Russian Navy in 1741 and made the first European contact with Alaska. He brought high quality sea otter pelts back to Russia with him. This started a rush from Siberia towards Alaska resulting in a pe",
+      "score": 0.664,
+      "match": true
+     },
+     {
+      "text": "Best Answer: Alaska was purchased from the Russian Empire on March 30, 1867, for $7.2 million ($113 million in today's dollars) at about two cents acre The first European contact with Alaska occurred in 1741, when Vitus Bering led an expedition for the Russian Navy aboard the St. Peter. Sitka, renamed New Archangel from 1804 to 1867, on Baranof Island in the Alexander Archipelago in what is now the Alaska panhandle b",
+      "score": 0.625,
+      "match": false
+     }
+    ],
     "corpus": 16213
    }
   ]
