@@ -23,7 +23,7 @@ if REPO == "tiny-embedder":
     from tiny_embedder.hub import save_pretrained
     KIND, CLASSES = "embedder", {"text": "TextEmbedder", "image": "ImageEmbedder", "audio": "AudioEmbedder"}
     PIPELINE = {"text": "sentence-similarity", "image": "zero-shot-image-classification",
-                "audio": "zero-shot-audio-classification"}
+                "audio": "feature-extraction"}
     WHAT = {"text": "Text embedding model (bi-encoder): questions and passages in one vector space.",
             "image": "CLIP-style image and text embedding model: photos and captions in one vector space.",
             "audio": "CLAP-style audio and text embedding model: sounds, music and captions in one vector space."}
@@ -82,6 +82,46 @@ def results_tables(results, modality, name):
     return out
 
 
+def reranker_benchmarks(results, modality, name):
+    """Rerankers store first_stage -> reranked: (benchmark label, [(row label, numbers)], [(before, after)])."""
+    names = results.get("names", {})
+    if modality == "text":
+        benches = results.get("text") or {}
+    else:
+        benches = {k: v for k, v in (results.get("media") or {}).items() if k.split("/")[0] == modality}
+    for key, r in benches.items():
+        rows, pairs = [], []
+        for stage, base in r["first_stage"].items():
+            nested = r["reranked"].get(stage)  # text: one block per first stage; media: one block in total
+            reranked = nested if modality == "text" else r["reranked"]
+            rows.append((f"{names.get(stage, stage)} alone", base))
+            for m, v in (reranked or {}).items():
+                label = names.get(m, m)
+                rows.append((f"+ **{REPO}-{name} (this model)**" if m == name else f"+ {label}", v))
+                if m == name:
+                    pairs.append((base, v))
+        yield f"{r.get('label', key)} ({key})", rows, pairs
+
+
+def reranker_results(results, modality, name):
+    """-> (markdown tables, a warning for the top of the card when the numbers show no gain over the first stage)."""
+    metric = "mrr@10" if modality == "text" else "recall@1"
+    cols = ["mrr@10", "ndcg@10", "recall@1", "recall@5"] if modality == "text" else ["recall@1", "recall@5", "recall@10"]
+    tables, changes = [], []
+    for title, rows, pairs in reranker_benchmarks(results, modality, name):
+        lines = [f"**{title}**", "", "| | " + " | ".join(cols) + " |", "|---|" + "---|" * len(cols)]
+        lines += [f"| {label} | " + " | ".join(fmt(float(v[c])) for c in cols) + " |" for label, v in rows]
+        tables.append("\n".join(lines))
+        changes += [after[metric] - before[metric] for before, after in pairs]
+    if not changes or max(changes) > 0.005:
+        return tables, ""
+    if min(changes) < -0.02:
+        return tables, ("> **Warning: this model does not work as a reranker.** On every benchmark below it ranks worse "
+                        "than the first stage it reranks. Use the first stage alone.")
+    return tables, (f"> **Warning: this reranker adds nothing measurable.** It ranks about the same as "
+                    f"tiny-embedder-{modality} alone (see the results below).")
+
+
 def data_table(sources, modality):
     rows = [s for s in sources if s.get("modality") == modality and s.get("role") == "train"]
     if not rows:
@@ -92,7 +132,7 @@ def data_table(sources, modality):
     else:
         unit = "images" if modality == "image" else "clips"
         lines = [f"| source | {unit} | captions |", "|---|---|---|"]
-        lines += [f"| {s['source']} | {fmt(s.get('items') or s.get('rows') or '')} | {fmt(s.get('captions') or '')} |"
+        lines += [f"| { {'image': 'flickr30k', 'audio': 'clotho'}.get(modality, s['source']) if s['source'] == 'train' else s['source']} | {fmt(s.get('items') or s.get('rows') or '')} | {fmt(s.get('captions') or '')} |"
                   for s in rows]
         hours = sum(s.get("hours") or 0 for s in rows)
         if hours:
@@ -143,7 +183,10 @@ def model_card(name, config, repo_id, results, sources, license_):
     yaml = ["---", f"license: {license_}", f"library_name: {REPO}", f"pipeline_tag: {PIPELINE[modality]}",
             "language: [en]", "tags:", *[f"- {t}" for t in [REPO, "from-scratch", "pytorch", "tiny", *TAGS[modality]]],
             "datasets:", *[f"- {d}" for d in DATASETS[modality]], "---"]
-    res = results_tables(results, modality, name)
+    if KIND == "reranker":
+        res, warning = reranker_results(results, modality, name)
+    else:
+        res, warning = results_tables(results, modality, name), ""
     family = "\n".join(f"| [{r}](https://github.com/benisalla/{r}) | {d} |" for r, d in FAMILY)
     return "\n".join(yaml) + f"""
 
@@ -153,6 +196,8 @@ def model_card(name, config, repo_id, results, sources, license_):
 
 {WHAT[modality]} Small (~{f'{params / 1e6:.0f}M' if params else '?'} parameters), written and trained from scratch in
 PyTorch, part of the [tiny-* family](https://github.com/benisalla/{REPO}). A learning project, not a production model.
+
+{warning}
 
 ## Usage
 
@@ -209,7 +254,8 @@ def main():
         params = sum(v.numel() for k, v in ck["model"].items() if not k.endswith("lm_head.weight"))
         init = ck.get("init") or ("tiny-bert" if ck["model_args"].get("bert_init", True) else "scratch")
         init = {"bert": "tiny-bert (pre-trained)", "tiny-bert": "tiny-bert (pre-trained)",
-                "scratch": "random weights (tiny-bert's tokenizer)"}.get(init, init)
+                "scratch": "random weights (tiny-bert's tokenizer)",
+                "embedder": "tiny-embedder's trained model (frozen tower + base score, learned correction)"}.get(init, init)
         repo_id = f"{args.owner}/{REPO}-{name}"
         folder = os.path.join(args.out, f"{REPO}-{name}")
         shutil.rmtree(folder, ignore_errors=True)
