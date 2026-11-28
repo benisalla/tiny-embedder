@@ -814,11 +814,7 @@
  "music": {
   "items": [
    {
-    "audio": {
-     "seconds": 6.0,
-     "ogg": "assets/examples/musiccaps_41.ogg",
-     "mp3": "assets/examples/musiccaps_41.mp3"
-    },
+    "audio": null,
     "full_seconds": 10.01,
     "captions": [
      "This clip features a male voice narrating about guitars. In the background, an acoustic guitar is strumming chords and picking notes used as fills. The mood of the song is happy and uptempo. There are no other instruments in this song. This song can be played in a romantic mood. This audio can be used in a guitar promotional video."
@@ -842,11 +838,7 @@
     ]
    },
    {
-    "audio": {
-     "seconds": 6.0,
-     "ogg": "assets/examples/musiccaps_394.ogg",
-     "mp3": "assets/examples/musiccaps_394.mp3"
-    },
+    "audio": null,
     "full_seconds": 10.01,
     "captions": [
      "The low quality recording features squeaky toys sound effects, followed by noisy tinny bells melody. It sounds like a lullaby - like something kids would listen to."
@@ -870,11 +862,7 @@
     ]
    },
    {
-    "audio": {
-     "seconds": 6.0,
-     "ogg": "assets/examples/musiccaps_430.ogg",
-     "mp3": "assets/examples/musiccaps_430.mp3"
-    },
+    "audio": null,
     "full_seconds": 10.01,
     "captions": [
      "The song is an instrumental. The song is medium tempo with a ukulele played with a fast strumming technique. The song is groovy and melancholic. The song audio quality is poor but is very relaxing to listen to."
@@ -898,11 +886,7 @@
     ]
    },
    {
-    "audio": {
-     "seconds": 6.0,
-     "ogg": "assets/examples/musiccaps_776.ogg",
-     "mp3": "assets/examples/musiccaps_776.mp3"
-    },
+    "audio": null,
     "full_seconds": 10.01,
     "captions": [
      "The low quality recording features a groovy slapped bass guitar melody. There are some creaking string sounds and the recording is slightly noisy."
@@ -928,11 +912,7 @@
   ],
   "genres": [
    {
-    "audio": {
-     "seconds": 6.0,
-     "ogg": "assets/examples/gtzan_classical.ogg",
-     "mp3": "assets/examples/gtzan_classical.mp3"
-    },
+    "audio": null,
     "label": "classical",
     "top": [
      {
@@ -953,11 +933,7 @@
     ]
    },
    {
-    "audio": {
-     "seconds": 6.0,
-     "ogg": "assets/examples/gtzan_jazz.ogg",
-     "mp3": "assets/examples/gtzan_jazz.mp3"
-    },
+    "audio": null,
     "label": "jazz",
     "top": [
      {
@@ -978,11 +954,7 @@
     ]
    },
    {
-    "audio": {
-     "seconds": 6.0,
-     "ogg": "assets/examples/gtzan_reggae.ogg",
-     "mp3": "assets/examples/gtzan_reggae.mp3"
-    },
+    "audio": null,
     "label": "reggae",
     "top": [
      {
@@ -1003,11 +975,7 @@
     ]
    },
    {
-    "audio": {
-     "seconds": 6.0,
-     "ogg": "assets/examples/gtzan_metal.ogg",
-     "mp3": "assets/examples/gtzan_metal.mp3"
-    },
+    "audio": null,
     "label": "metal",
     "top": [
      {

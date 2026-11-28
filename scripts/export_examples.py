@@ -9,7 +9,8 @@ Always exported: real samples of the test sets prepared by scripts/prepare_data.
     image_image  3 CIFAR-10 queries with 5 other pictures of the same class
     audio        4 Clotho test clips (the first 6 s, 16 kHz mono, OGG Vorbis + MP3) with their captions
     esc50        4 ESC-50 clips with their class
-    music        4 MusicCaps held-out clips with their expert caption, and the first GTZAN clip of 4 genres
+    music        4 MusicCaps held-out expert captions and the first GTZAN song of 4 genres (text only: the music
+                 is commercial and is not republished)
     text         2 SQuAD dev and 2 MS MARCO dev queries with their right passage
 
 Model outputs are added only for a finished model: checkpoints/<name>.pt next to checkpoints/<name>.DONE, or the
@@ -293,64 +294,20 @@ def esc50(data, model, device):
     return {"items": items, "n_classes": 50}
 
 
-def musiccaps_audio(ids):
-    """MusicCaps clips (audio bytes) by id ("<YouTube id>"), from the cached CLAPv2/MusicCaps parquet files."""
-    import pyarrow.parquet as pq
-    want, found = {f"{i}.wav": i for i in ids}, {}
-    for f in hub_file("CLAPv2/MusicCaps", "*.parquet"):
-        names = pq.read_table(f, columns=["index"]).column("index").to_pylist()
-        hit = [j for j, n in enumerate(names) if n in want]
-        if hit:
-            pf = pq.ParquetFile(f)
-            rows, start = {}, 0
-            for g in range(pf.num_row_groups):  # only the row groups that hold a wanted clip
-                n = pf.metadata.row_group(g).num_rows
-                local = [j - start for j in hit if start <= j < start + n]
-                if local:
-                    t = pf.read_row_group(g, columns=["index", "audio"])
-                    for j in local:
-                        r = t.slice(j, 1).to_pylist()[0]
-                        rows[want[r["index"]]] = r["audio"]["bytes"]
-                start += n
-            found.update(rows)
-        if len(found) == len(want):
-            break
-    return found
-
-
-def gtzan_audio(names):
-    """GTZAN clips by file name, streamed from the cached genres.tar.gz (never extracted)."""
-    import tarfile
-    paths = hub_file("marsyas/gtzan", "data/genres.tar.gz")
-    want, found = set(names), {}
-    if not paths:
-        return found
-    with tarfile.open(paths[0], mode="r|gz") as tar:
-        for m in tar:
-            if m.isfile() and os.path.basename(m.name) in want:
-                found[os.path.basename(m.name)] = tar.extractfile(m).read()
-                if len(found) == len(want):
-                    break
-    return found
-
-
 def music(data, model, device):
-    """MusicCaps held-out: clips with their expert caption (+ the model's top-3 captions); GTZAN: zero-shot genre."""
+    """MusicCaps held-out: expert captions (+ the model's top-3 captions); GTZAN: zero-shot genre. No audio."""
     d = os.path.join(data, "audio")
     if not os.path.exists(os.path.join(d, "musiccaps_test.jsonl")):
         return None
     rows = load_jsonl(os.path.join(d, "musiccaps_test.jsonl"))
     picks = sorted(random.Random(0).sample(range(len(rows)), N_MUSICCAPS))
-    raw = musiccaps_audio([rows[i]["id"] for i in picks])
-    items = [{"audio": write_clip(*read_audio(raw[rows[i]["id"]]), f"musiccaps_{i}") if rows[i]["id"] in raw else None,
+    items = [{"audio": None,  # commercial recordings: captions and the model's answers only, never the sound
               "full_seconds": rows[i]["seconds"], "captions": rows[i]["captions"]} for i in picks]
     genres = []
     if os.path.exists(os.path.join(d, "gtzan.jsonl")):
         grows = load_jsonl(os.path.join(d, "gtzan.jsonl"))
         gpicks = [next(i for i, r in enumerate(grows) if r["category"] == g) for g in GTZAN if any(r["category"] == g for r in grows)]
-        graw = gtzan_audio([grows[i]["id"] for i in gpicks])
-        genres = [{"audio": write_clip(*read_audio(graw[grows[i]["id"]]), f"gtzan_{grows[i]['category'].replace(' ', '_')}")
-                   if grows[i]["id"] in graw else None, "label": grows[i]["category"]} for i in gpicks]
+        genres = [{"audio": None, "label": grows[i]["category"]} for i in gpicks]
     if model:
         from tiny_embedder.api import encode_mels
         from tiny_embedder.data import prompt_texts

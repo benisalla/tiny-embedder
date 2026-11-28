@@ -27,7 +27,7 @@ if [ "${QUICK:-0}" = "1" ]; then
     TEXT_STEPS=20; IMAGE_STEPS=20; AUDIO_STEPS=20; EVAL_EVERY=10
     EXTRA="--device cpu --batch_size 16 --eval_iters 2 --enc_layer 2 --enc_embd 64 --enc_head 4 --proj_dim 64"
     EVAL_EXTRA="--device cpu --limit 300"
-    mkdir -p "$SITE"; cp docs/index.html "$SITE/index.html"; cp README.md "$OUT/README.md"  # filled like the real ones
+    mkdir -p "$SITE"; cp docs/details.html "$SITE/details.html"; cp README.md "$OUT/README.md"  # filled like the real ones
 else
     EXTRA=""; EVAL_EXTRA=""
     CKPT=checkpoints; LOGS=logs; SITE=docs
@@ -77,7 +77,7 @@ stage "test every model on the same data"
 $SLOT $PY scripts/evaluate_all.py --ckpt_dir "$CKPT" --bert_ckpt "$BERT" --out "$SITE/assets/results.json" ${MINILM:+--minilm} $EVAL_EXTRA \
     > "$LOGS/evaluate_all.log" 2>&1
 $PY scripts/prepare_data.py --summary > "$LOGS/data_summary.log" 2>&1  # real counts of the prepared files
-$PY scripts/plot_metrics.py --ckpt_dir "$CKPT" --results "$SITE/assets/results.json" --out "$SITE/assets/plots" --page "$SITE/index.html" --readme "$SITE/../README.md"
+$PY scripts/plot_metrics.py --ckpt_dir "$CKPT" --results "$SITE/assets/results.json" --out "$SITE/assets/plots" --page "$SITE/details.html" --readme "$SITE/../README.md"
 if [ "${QUICK:-0}" = "1" ]; then
     stage "website examples from the quick models (CPU, into $SITE)"
     $PY scripts/export_examples.py --ckpt_dir "$CKPT" --docs "$SITE" > "$LOGS/export_examples.log" 2>&1
@@ -91,4 +91,5 @@ if [ "${QUICK:-0}" != "1" ]; then
     $PY scripts/publish_models.py --checkpoints "$CKPT" $([ "${RELEASE:-0}" = "1" ] && echo --release)
     stage "website examples: the finished models' top results next to the test data (CPU)"
     $PY scripts/export_examples.py --ckpt_dir "$CKPT"
+    $PY scripts/export_showcase.py --ckpt_dir "$CKPT"  # the website (docs/index.html) and the README examples
 fi

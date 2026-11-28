@@ -7,7 +7,7 @@ Graphs from the training metrics (checkpoints/*.metrics.jsonl) and the benchmark
     text.png       Recall@10 / nDCG@10 on SQuAD dev, MS MARCO dev, SciFact for every model and baseline
     image.png      Flickr30k / COCO test Recall@1/5/10 both directions, CIFAR-100 / Tiny-ImageNet zero-shot, CIFAR-10
     audio.png      Clotho / AudioCaps / MusicCaps test Recall@1/5/10 both directions, ESC-50 and GTZAN zero-shot + mAP
-and copies results.json into docs/index.html (the page reads it from there, no server needed), the README tables
+and copies results.json into docs/details.html (the page reads it from there, no server needed), the README tables
 between <!-- RESULTS --> marks, and the data table (data/sources.json, real counts) between <!-- DATA --> marks.
 
     python scripts/plot_metrics.py --data_only      # only the data tables (README + page) from data/sources.json
@@ -295,7 +295,7 @@ def main(argv=None):
     parser.add_argument("--ckpt_dir", default="checkpoints")
     parser.add_argument("--results", default="docs/assets/results.json")
     parser.add_argument("--out", default="docs/assets/plots")
-    parser.add_argument("--page", default="docs/index.html")
+    parser.add_argument("--page", default="docs/details.html")
     parser.add_argument("--readme", default="README.md")
     parser.add_argument("--sources", default="data/sources.json", help="written by scripts/prepare_data.py")
     parser.add_argument("--data_only", action="store_true", help="only the data tables")

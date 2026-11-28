@@ -1,0 +1,84 @@
+/* The look of the family's websites: one column, light and dark. */
+:root {
+  --bg: #fcfcfb; --surface: #ffffff; --ink: #0b0b0b; --ink-2: #52514e; --muted: #77766f; --line: #e6e5e1;
+  --accent: #6a4ae8; --good: #137a4b; --bad: #bf3535; --warn-bg: #fff4e0; --warn-line: #e8a33d;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121214; --surface: #1a1a1d; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #98978f; --line: #2e2e33;
+    --accent: #a491ff; --good: #4ccd8c; --bad: #ee7a7a; --warn-bg: #33270f; --warn-line: #a8741f;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
+main { max-width: 920px; margin: 0 auto; padding: 0 16px 72px; }
+a { color: var(--accent); }
+header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 18px 0; }
+header .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; text-decoration: none; color: var(--ink); }
+header .brand img { width: 30px; height: 30px; }
+header nav { display: flex; gap: 18px; font-size: .92rem; }
+header nav a { color: var(--ink-2); text-decoration: none; }
+h1 { font-size: clamp(1.9rem, 5vw, 2.8rem); line-height: 1.12; letter-spacing: -.02em; margin: 28px 0 12px; }
+h2 { font-size: 1.35rem; margin: 52px 0 6px; letter-spacing: -.01em; }
+.lead { font-size: 1.12rem; color: var(--ink-2); max-width: 660px; margin: 0; }
+.note { color: var(--ink-2); font-size: .94rem; margin: 0 0 16px; max-width: 700px; }
+.warn { background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 12px; padding: 14px 16px; margin: 22px 0 0; }
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 28px 0 0; padding: 0; list-style: none; counter-reset: s; }
+.steps li { counter-increment: s; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+.steps li::before { content: counter(s); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--bg); font-weight: 700; font-size: .85rem; margin-bottom: 10px; }
+.steps b { display: block; }
+.steps span { color: var(--ink-2); font-size: .92rem; }
+.tabs { position: sticky; top: 0; z-index: 2; background: var(--bg); display: flex; gap: 8px; padding: 14px 0; margin-top: 32px; border-bottom: 1px solid var(--line); }
+.tabs button { font: inherit; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); border-radius: 999px; padding: 8px 20px; cursor: pointer; }
+.tabs button[aria-selected="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; min-width: 0; }
+.scroll { overflow-x: auto; }
+img { max-width: 100%; display: block; }
+audio { width: 100%; height: 34px; display: block; }
+
+/* similarity matrix */
+.matrix { border-collapse: separate; border-spacing: 2px; width: 100%; min-width: 640px; table-layout: fixed; }
+.matrix thead th { font-weight: 400; font-size: .78rem; line-height: 1.3; color: var(--ink-2); vertical-align: bottom; text-align: center; padding: 0 4px 6px; }
+.matrix tbody th { font-weight: 400; font-size: .82rem; line-height: 1.35; text-align: left; padding-right: 8px; }
+.matrix thead td, .matrix col.head { width: 180px; }
+.matrix tbody th img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; margin-left: auto; }
+.matrix tbody td { text-align: center; font-variant-numeric: tabular-nums; border-radius: 6px; height: 58px; }
+.matrix tbody td.pair { outline: 3px solid #eb6834; outline-offset: -3px; font-weight: 700; }
+
+/* a query and what was found */
+.found { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; min-width: calc(var(--n) * 108px); }
+.hit { margin: 0; min-width: 0; border: 3px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); }
+.hit img { width: 100%; aspect-ratio: 1; object-fit: cover; }
+.hit figcaption { font-size: .78rem; padding: 5px 8px; color: var(--ink-2); display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.hit audio { padding: 0 4px 4px; }
+.hit.query { border-color: var(--accent); }
+.hit.yes { border-color: var(--good); }
+.hit.no { border-color: var(--bad); }
+.yes-t { color: var(--good); font-weight: 700; }
+.no-t { color: var(--bad); font-weight: 700; }
+
+@media (max-width: 640px) {
+  .found { grid-template-columns: repeat(2, minmax(0, 1fr)); min-width: 0; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+}
+
+/* text results */
+.q { font-weight: 600; margin: 0 0 8px; }
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.list li { display: grid; grid-template-columns: 1.6em minmax(0, 1fr) auto; gap: 8px; font-size: .88rem; align-items: baseline; }
+.list .s { color: var(--muted); font-variant-numeric: tabular-nums; }
+.stack { display: grid; gap: 12px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.two h4, .stack h4 { margin: 0 0 8px; font-size: .82rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+@media (max-width: 640px) { .two { grid-template-columns: 1fr; } }
+
+/* tables */
+table.data { border-collapse: collapse; width: 100%; font-size: .9rem; }
+table.data th, table.data td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+table.data th { color: var(--ink-2); font-weight: 600; }
+table.data th:first-child, table.data td:first-child { text-align: left; }
+table.data tr:last-child td { border-bottom: 0; }
+table.data tr.ours td { font-weight: 700; }
+pre { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; overflow-x: auto; font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; }
+footer { margin-top: 56px; border-top: 1px solid var(--line); padding-top: 18px; color: var(--muted); font-size: .9rem; }
