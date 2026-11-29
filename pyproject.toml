@@ -8,8 +8,8 @@ requires-python = ">=3.10"
 dependencies = [
     "safetensors",      # Hugging Face weights (from_pretrained)
     "huggingface_hub",  # downloads them
-    "tiny-bert @ git+ssh://git@github.com/benisalla/tiny-bert.git",
-    "tiny-nn-search @ git+ssh://git@github.com/benisalla/tiny-nn-search.git",  # BM25
+    "tiny-bert @ git+https://github.com/benisalla/tiny-bert.git",
+    "tiny-nn-search @ git+https://github.com/benisalla/tiny-nn-search.git",  # BM25
     "torch>=2.2",
     "numpy",
     "pillow",      # images

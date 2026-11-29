@@ -28,7 +28,7 @@ Architecture and training details: [details page](https://benisalla.github.io/ti
 
 ## Use it
 
-**Access:** the packages depend on tiny-bert and tiny-nn-search, and the trained weights are on Hugging Face; these are private for now, so installing and downloading the models needs access to them.
+**Access:** the packages depend on [tiny-bert](https://github.com/benisalla/tiny-bert) and [tiny-nn-search](https://github.com/benisalla/tiny-nn-search), which are public. The trained weights are on Hugging Face and private for now, so downloading them needs access.
 
 ```python
 from tiny_embedder import TextEmbedder, ImageEmbedder, AudioEmbedder
